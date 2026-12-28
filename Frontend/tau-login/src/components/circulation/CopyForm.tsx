@@ -1,19 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api } from "@/shared/api/client";
-import { circulation, errorText, tc, type BookInfo, type Copy } from "@/features/circulation/api";
+import { bookLine, circulation, errorText, tc, type BookOption, type Copy } from "@/features/circulation/api";
+import { tk } from "@/features/kabis/api";
 import { Btn, Field, Message, Modal } from "./ui";
 
-type FoundBook = { id: number; title: string; year?: string | null; authors?: { name: string }[] };
+/** KABIS often knows the only place where the book is kept. */
+const placeOf = (book: BookOption | null) => (book?.places.length === 1 && book.places[0] !== "?" ? book.places[0] : "");
 
-/** Modal form: link a barcode to a catalogue book (or a new one). With no barcode the system creates it. */
-export default function CopyForm({ code = "", title = "", note, book: initialBook = null, onSaved, onCancel }: {
-  code?: string; title?: string; note?: string; book?: BookInfo | null; onSaved: (copies: Copy[]) => void; onCancel: () => void;
+/** Modal form: link a barcode to a book from the catalogue or KABIS (or a new one). With no barcode the system creates it. */
+export default function CopyForm({ code = "", title = "", isbn = "", manual = false, note, book: initialBook = null, onSaved, onCancel }: {
+  code?: string; title?: string; isbn?: string; manual?: boolean; note?: string; book?: BookOption | null; onSaved: (copies: Copy[]) => void; onCancel: () => void;
 }) {
-  const [mode, setMode] = useState<"catalog" | "new">("catalog");
-  const [book, setBook] = useState<{ id: number; title: string } | null>(initialBook);
-  const [search, setSearch] = useState(title);
-  const [found, setFound] = useState<FoundBook[] | null>(null);
-  const [fields, setFields] = useState({ title, authors: "", year: "", isbn: "", barcode: code, inventory: "", location: "", count: "1" });
+  const [mode, setMode] = useState<"catalog" | "new">(manual ? "new" : "catalog");
+  const [book, setBook] = useState<BookOption | null>(initialBook);
+  const [search, setSearch] = useState(title || isbn);
+  const [found, setFound] = useState<BookOption[] | null>(null);
+  const [fields, setFields] = useState({ title, authors: "", year: "", isbn, barcode: code, inventory: "", location: placeOf(initialBook), count: "1" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const bind = (key: keyof typeof fields) => ({ value: fields[key], onChange: (e: { target: { value: string } }) => setFields((f) => ({ ...f, [key]: e.target.value })) });
@@ -21,14 +22,16 @@ export default function CopyForm({ code = "", title = "", note, book: initialBoo
   useEffect(() => {
     const q = search.trim();
     if (q.length < 2) return setFound(null);
-    const controller = new AbortController();
+    let stale = false;
     const timer = window.setTimeout(() => {
-      api<{ items: FoundBook[] }>(`/api/catalog/books/search?q=${encodeURIComponent(q)}&limit=8`, { signal: controller.signal })
-        .then((r) => setFound(r.items))
-        .catch((e) => { if (!controller.signal.aborted) setError(errorText(e)); });
+      circulation.findBooks(q).then((items) => { if (!stale) setFound(items); }, (e) => { if (!stale) setError(errorText(e)); });
     }, 300);
-    return () => { controller.abort(); window.clearTimeout(timer); };
+    return () => { stale = true; window.clearTimeout(timer); };
   }, [search]);
+  const pick = (next: BookOption | null) => {
+    setFields((f) => (f.location === placeOf(book) ? { ...f, location: placeOf(next) } : f)); // a typed place stays
+    setBook(next);
+  };
 
   const single = Boolean(fields.barcode.trim() || fields.inventory.trim());
   const ready = mode === "new" ? fields.title.trim() : book;
@@ -41,7 +44,7 @@ export default function CopyForm({ code = "", title = "", note, book: initialBoo
       onSaved(await circulation.addCopies({
         ...(mode === "new"
           ? { new_book: { title: fields.title.trim(), authors: fields.authors.split(",").map((a) => a.trim()).filter(Boolean), year: fields.year.trim() || undefined, isbn: fields.isbn.trim() || undefined } }
-          : { book_id: book!.id }),
+          : book!.book_id ? { book_id: book!.book_id } : { kabis_id: book!.kabis_id! }),
         barcode: fields.barcode.trim() || undefined,
         inventory_number: fields.inventory.trim() || undefined,
         location: fields.location.trim() || undefined,
@@ -68,13 +71,17 @@ export default function CopyForm({ code = "", title = "", note, book: initialBoo
             <Field label={tc("copy.isbn")} maxLength={32} {...bind("isbn")} />
           </div>
         ) : book ? (
-          <div className="circ-picked"><strong>{book.title}</strong><Btn onClick={() => setBook(null)}>{tc("common.cancel")}</Btn></div>
+          <div>
+            <div className="circ-picked"><strong>{book.title}</strong><Btn onClick={() => pick(null)}>{tc("desk.clearBook")}</Btn></div>
+            <dl className="kabis-details">{([[tc("copy.author"), book.authors.join(", ")], [tk("published"), book.published ?? book.year], ["ISBN", book.isbn], [tk("places"), book.places.join(", ")]] as const)
+              .filter(([, value]) => value).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+          </div>
         ) : (
           <div>
             <Field label={tc("copy.findBook")} type="search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
             {found ? (found.length ? (
               <ul className="circ-results">{found.map((b) => (
-                <li key={b.id}><button type="button" onClick={() => setBook(b)}><strong>{b.title}</strong><span>{[b.authors?.map((a) => a.name).join(", "), b.year].filter(Boolean).join(" · ")}</span></button></li>
+                <li key={`${b.book_id}:${b.kabis_id}`}><button type="button" onClick={() => pick(b)}><strong>{b.title}</strong><span>{bookLine(b)}</span></button></li>
               ))}</ul>
             ) : <p className="circ-empty">{tc("copy.noBooks")}</p>) : null}
           </div>
@@ -86,7 +93,7 @@ export default function CopyForm({ code = "", title = "", note, book: initialBoo
           {single ? null : <Field label={tc("copy.count")} type="number" min={1} max={100} {...bind("count")} />}
         </div>
         <Message message={error ? { tone: "error", text: error } : null} />
-        <div className="circ-row"><Btn type="submit" kind="primary" disabled={!ready || busy}>{tc("copy.create")}</Btn><Btn onClick={onCancel}>{tc("common.cancel")}</Btn></div>
+        <div className="circ-row"><Btn type="submit" kind="primary" disabled={!ready || busy}>{tc(fields.barcode.trim() ? "copy.create" : "copy.createPrint")}</Btn><Btn onClick={onCancel}>{tc("common.cancel")}</Btn></div>
       </form>
     </Modal>
   );

@@ -23,6 +23,7 @@ class NewBook(BaseModel):
 
 class CopyCreate(BaseModel):
     book_id: Optional[int] = None
+    kabis_id: Optional[int] = None  # запись КАБИС: книга каталога создаётся по ней
     new_book: Optional[NewBook] = None
     barcode: Optional[str] = Field(None, max_length=64)  # пусто — система создаст код сама
     inventory_number: Optional[str] = Field(None, max_length=64)
@@ -31,8 +32,8 @@ class CopyCreate(BaseModel):
 
     @model_validator(mode="after")
     def check(self):
-        if (self.book_id is None) == (self.new_book is None):
-            raise ValueError("Specify either book_id or new_book")
+        if sum(x is not None for x in (self.book_id, self.kabis_id, self.new_book)) != 1:
+            raise ValueError("Specify one of book_id, kabis_id, new_book")
         if self.count > 1 and (self.barcode or self.inventory_number):
             raise ValueError("barcode and inventory_number describe a single copy")
         return self

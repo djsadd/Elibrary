@@ -6,6 +6,10 @@ export type CardInfo = {
   role: string | null; faculty: string | null; group_name: string | null; issued_at: string;
 };
 export type BookInfo = { id: number; title: string; year: string | null; isbn: string | null; authors: string[] };
+/** A book a copy can be made for: from the catalogue (book_id), from KABIS (kabis_id) or both. */
+export type BookOption = Omit<BookInfo, "id"> & {
+  book_id: number | null; kabis_id: number | null; published: string | null; places: string[]; copies: number;
+};
 export type Loan = {
   id: number; book: BookInfo; copy: { id: number; barcode: string; inventory_number: string | null };
   reader: { user_id: number; full_name: string; group_name: string | null; card_number: string };
@@ -27,7 +31,7 @@ export type MyLibrary = { card: CardInfo | null; rules: Rules; active: Loan[]; h
 export type Scan =
   | { type: "card"; code: string; reader: { user_id: number; full_name: string } }
   | { type: "copy"; code: string; copy: Copy }
-  | { type: "isbn"; code: string; book: BookInfo | null }
+  | { type: "isbn"; code: string; book: BookInfo | null; options: BookOption[] }
   | { type: "unknown"; code: string };
 export type LoanState = "active" | "overdue" | "closed" | "all";
 export type Notice = {
@@ -43,7 +47,7 @@ export type Stats = {
   by_group: { key: string; count: number }[];
 };
 export type NewCopies = {
-  book_id?: number; new_book?: { title: string; authors: string[]; year?: string; isbn?: string };
+  book_id?: number; kabis_id?: number; new_book?: { title: string; authors: string[]; year?: string; isbn?: string };
   barcode?: string; inventory_number?: string; location?: string; count?: number;
 };
 type Page<T> = { total: number; items: T[] };
@@ -78,6 +82,7 @@ export const circulation = {
   renew: (id: number) => send<Loan>(`/loans/${id}/renew`),
   lost: (id: number) => send<Loan>(`/loans/${id}/lost`),
   copies: (p: { q?: string; status?: string; limit?: number; offset?: number }) => api<Page<Copy>>(`${ROOT}/copies?${query(p)}`),
+  findBooks: (q: string) => api<BookOption[]>(`${ROOT}/books?${query({ q })}`),
   addCopies: (body: NewCopies) => send<Copy[]>("/copies", "POST", body),
   updateCopy: (id: number, body: Partial<Pick<Copy, "status" | "inventory_number" | "location">>) => send<Copy>(`/copies/${id}`, "PATCH", body),
   stats: (from: string, to: string) => api<Stats>(`${ROOT}/stats?${query({ from, to })}`),
@@ -130,5 +135,9 @@ export function noticeText(n: Notice): { title: string; body: string } {
   const vars = { book: n.book_title, date: dateText(n.due_date) };
   return { title: tc(`notice.${n.kind}.0`), body: tc(`notice.${n.kind}.1`, vars) };
 }
+
+/** One line under the title in a list of books to make a copy for. */
+export const bookLine = (b: BookOption) =>
+  [b.authors.join(", "), b.published ?? b.year, b.isbn && `ISBN ${b.isbn}`, b.book_id ? null : t("kabis.nav")].filter(Boolean).join(" · ");
 
 export const cardNumberText = (n: string) => `TAU ${n.slice(0, 4)} ${n.slice(4, 7)} ${n.slice(7)}`;

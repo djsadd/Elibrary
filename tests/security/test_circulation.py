@@ -225,3 +225,39 @@ for kind in ("debtors", "loans"):
 assert c.get(P + "/stats?from=2026-02-01&to=2026-01-01", headers=S).status_code == 422
 assert c.get(P + "/stats?from=2020-01-01&to=2026-01-01", headers=S).status_code == 422
 ''')
+
+
+def test_copies_from_kabis(probe):
+    probe("CatalogService", SETUP + '''
+from app.models.kabis import KabisBook, KabisLink
+from app.services.circulation_books import author_names
+assert author_names("Алиева, К.Т., Огус, Т.К.") == ["Алиева К.Т.", "Огус Т.К."]
+assert author_names("Козлова Е.П., Парашутин Н.В.") == ["Козлова Е.П.", "Парашутин Н.В."] and author_names(None) == []
+def kabis(id, title, isbn=None, **kw):
+    with SessionLocal() as db:
+        db.add(KabisBook(id=id, title=title, isbn=isbn, description=title, search=f"{title} {isbn}".lower(), copies=[{"place": "АБ", "count": 5}], subjects=[], keywords=[], files=[], **kw)); db.commit()
+kabis(1, "Право. Том 1", "9965769312", authors="Алиева, К.Т.", year="2011", published="Астана: ТАУ, 2011", pages=58, lang="kk")
+kabis(2, "Право. Том 2", "9965769312")
+kabis(3, "Без номера")
+find = lambda q: ok(c.get(P + "/books", params={"q": q}, headers=S))
+assert c.get(P + "/books?q=право", headers=A).status_code == 403 and c.post(P + "/copies", headers=A, json={"kabis_id": 1}).status_code == 403
+assert [(x["kabis_id"], x["book_id"], x["places"]) for x in find("ПРАВО том")] == [(2, None, ["АБ"]), (1, None, ["АБ"])]
+s = ok(c.get(P + "/scan?code=9789965769313", headers=S)); assert s["type"] == "isbn" and s["book"] is None and [x["kabis_id"] for x in s["options"]] == [2, 1]  # старый ISBN в Кабисе, новый на обложке
+
+r = ok(c.post(P + "/copies", headers=S, json={"kabis_id": 1, "count": 2}))
+b = r[0]["book"]; assert (b["title"], b["authors"], b["year"], b["isbn"]) == ("Право. Том 1", ["Алиева К.Т."], "2011", "9965769312")
+full = ok(c.get(f"/catalog/books/{b['id']}", headers=A)); assert (full["source"], full["pub_info"], full["lang"]) == ("KABIS", "Астана: ТАУ, 2011", "kk"), full
+with SessionLocal() as db: assert db.get(Book, b["id"]).page_count == 58
+assert ok(c.post(P + "/copies", headers=S, json={"kabis_id": 1}))[0]["book"]["id"] == b["id"]
+got = find("9965769312"); assert [(x["book_id"], x["kabis_id"], x["copies"]) for x in got] == [(b["id"], None, 3), (None, 2, 0)], got
+
+second = ok(c.post(P + "/copies", headers=S, json={"kabis_id": 2}))[0]["book"]  # тот же ISBN, другой том
+assert second["id"] != b["id"] and second["isbn"] is None and second["title"] == "Право. Том 2"
+ok(c.post(P + "/copies", headers=S, json={"kabis_id": 3}))
+own = ok(c.post("/catalog/books", headers=S, json={"title": "Своя: книга", "isbn": "978-601-04-1234-7"}))["id"]
+kabis(4, "Своя книга", "9786010412347")
+assert ok(c.post(P + "/copies", headers=S, json={"kabis_id": 4}))[0]["book"]["id"] == own
+refused(c.post(P + "/copies", headers=S, json={"kabis_id": 99}), "book_not_found", 404)
+assert c.post(P + "/copies", headers=S, json={"kabis_id": 1, "book_id": own}).status_code == 422
+card(A); ok(issue(1, r[0]["barcode"]))
+''')

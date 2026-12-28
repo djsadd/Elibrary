@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { cardNumberText, circulation, dateText, errorText, roleText, tc, type BookInfo, type Copy, type Loan, type Reader, type ReaderDetails } from "@/features/circulation/api";
+import { bookLine, cardNumberText, circulation, dateText, errorText, roleText, tc, type BookOption, type Copy, type Loan, type Reader, type ReaderDetails } from "@/features/circulation/api";
 import CopyForm from "@/components/circulation/CopyForm";
 import LabelPrint from "@/components/circulation/LabelPrint";
 import LibraryCardDocument from "@/components/circulation/LibraryCardDocument";
@@ -34,6 +34,8 @@ function useSuggestions<T>(text: string, wanted: (q: string) => boolean, load: (
 
 const findReaders = (q: string) => circulation.findReaders(q);
 const findCopies = (q: string) => circulation.copies({ q, limit: 8 }).then((page) => page.items);
+/** Books of the catalogue and KABIS that have no barcode yet. */
+const findNewBooks = (q: string) => circulation.findBooks(q).then((books) => books.filter((b) => !b.copies));
 
 export default function DeskPage() {
   const readerInput = useRef<HTMLInputElement>(null);
@@ -44,12 +46,13 @@ export default function DeskPage() {
   const [message, setMessage] = useState<MessageData | null>(null);
   const [reader, setReader] = useState<ReaderDetails | null>(null);
   const [copy, setCopy] = useState<Copy | null>(null);
-  const [adding, setAdding] = useState<{ code: string; title: string; book: BookInfo | null; note?: string } | null>(null);
+  const [adding, setAdding] = useState<{ code: string; title: string; book: BookOption | null; note?: string; isbn?: string; manual?: boolean } | null>(null);
   const [printing, setPrinting] = useState<"card" | "label" | null>(null);
   const [labels, setLabels] = useState<Copy[]>([]);
   const fail = (e: unknown) => setMessage({ tone: "error", text: errorText(e) });
   const readers = useSuggestions<Reader>(readerText, isReaderQuery, findReaders, fail);
   const copies = useSuggestions<Copy>(bookText, isTitleQuery, findCopies, fail);
+  const newBooks = useSuggestions<BookOption>(bookText, isTitleQuery, findNewBooks, fail);
 
   // A scanner types into the focused field: first the reader's step, then the book's.
   const readerId = reader?.user_id;
@@ -80,7 +83,7 @@ export default function DeskPage() {
     return { tone: "ok", text: loan.days_overdue ? `${done} ${tc("desk.returnedLate", { n: loan.days_overdue })}` : done };
   };
 
-  const openAdding = (code: string, title: string, book: BookInfo | null, note?: string) => { setCopy(null); setBookText(""); setAdding({ code, title, book, note }); };
+  const openAdding = (code: string, title: string, book: BookOption | null, note?: string, more?: { isbn: string; manual: boolean }) => { setCopy(null); setBookText(""); setAdding({ code, title, book, note, ...more }); };
 
   // Either field accepts any scan, so a librarian never has to aim: a card opens the reader, a book opens the book.
   const submit = (e: FormEvent, step: "reader" | "book") => {
@@ -104,14 +107,14 @@ export default function DeskPage() {
       }
       if (scan.type === "isbn") {
         clear();
-        openAdding("", "", scan.book, tc("desk.isbn"));
+        openAdding("", "", scan.options.length === 1 ? scan.options[0] : null, tc(scan.options.length ? "desk.isbn" : "desk.isbnUnknown"), { isbn: scan.code, manual: !scan.options.length });
         return;
       }
       if (step === "reader") { clear(); return { tone: "info", text: tc("desk.cardUnknown", { code: scan.code }) }; }
       if (isTitleQuery(value)) {
-        const items = await findCopies(value);
-        if (items.length === 1) { clear(); setCopy(items[0]); return; }
-        if (items.length) return;
+        const [items, books] = await Promise.all([findCopies(value), findNewBooks(value)]);
+        if (items.length === 1 && !books.length) { clear(); setCopy(items[0]); return; }
+        if (items.length || books.length) return; // the lists below show them
         if (!/\d/.test(value)) { openAdding("", value, null, tc("desk.bookUnknown", { title: value })); return; }
       }
       openAdding(scan.code, "", null, tc("desk.unknown", { code: scan.code }));
@@ -147,7 +150,7 @@ export default function DeskPage() {
       <Message message={message} />
 
       {adding ? (
-        <CopyForm key={`${adding.code}:${adding.title}:${adding.book?.id ?? ""}`} code={adding.code} title={adding.title} note={adding.note} book={adding.book} onCancel={() => { setAdding(null); setMessage(null); }}
+        <CopyForm key={`${adding.code}:${adding.title}:${adding.isbn ?? ""}:${adding.book?.book_id ?? ""}:${adding.book?.kabis_id ?? ""}`} code={adding.code} title={adding.title} isbn={adding.isbn} manual={adding.manual} note={adding.note} book={adding.book} onCancel={() => { setAdding(null); setMessage(null); }}
           onSaved={(saved) => { setAdding(null); setCopy(saved[0]); setMessage({ tone: "ok", text: tc("copy.created", { n: saved.length }) }); if (needsLabel(saved[0])) { setLabels(saved); setPrinting("label"); } }} />
       ) : null}
 
@@ -194,7 +197,15 @@ export default function DeskPage() {
             <ul className="circ-results" aria-label={tc("desk.book")}>{copies.map((c) => (
               <li key={c.id}><button type="button" onClick={() => { setCopy(c); setBookText(""); setAdding(null); setMessage(null); }}><strong>{c.book.title}</strong><span>{[c.book.authors.join(", "), c.barcode, tc(`copy.status.${c.status}`)].filter(Boolean).join(" · ")}</span></button></li>
             ))}</ul>
-          ) : copies ? <Empty>{tc("desk.searchNoCopies")}</Empty> : null}
+          ) : copies && newBooks && !newBooks.length ? <Empty>{tc("desk.searchNoCopies")}</Empty> : null}
+          {newBooks?.length ? (
+            <>
+              <h4>{tc("desk.withoutCopies")}</h4>
+              <ul className="circ-results" aria-label={tc("desk.withoutCopies")}>{newBooks.map((b) => (
+                <li key={`${b.book_id}:${b.kabis_id}`}><button type="button" onClick={() => { setMessage(null); openAdding("", "", b); }}><strong>{b.title}</strong><span>{bookLine(b)}</span></button></li>
+              ))}</ul>
+            </>
+          ) : null}
           {copy && !copies ? (
             <>
               <div className="circ-who"><strong>{copy.book.title}</strong><span>{[copy.book.authors.join(", "), copy.book.year].filter(Boolean).join(" · ")}</span></div>

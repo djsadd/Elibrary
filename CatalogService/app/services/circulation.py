@@ -79,17 +79,27 @@ def is_isbn13(code: str) -> bool:
     return sum(int(ch) * (3 if i % 2 else 1) for i, ch in enumerate(code)) % 10 == 0
 
 
-def find_book_by_isbn(db: Session, isbn: str) -> Book | None:
-    plain = re.sub(r"[^0-9X]", "", isbn.upper())
-    variants = {plain}
+def isbn_variants(isbn: str) -> set[str]:
+    """ISBN без дефисов в старой (10 знаков) и новой (13 знаков) записи."""
+    plain = re.sub(r"[^0-9X]", "", isbn.upper().replace("Х", "X"))
+    variants = {plain} if plain else set()
     if len(plain) == 13 and plain.startswith("978"):
         body = plain[3:12]
-        check = -sum(int(ch) * (10 - i) for i, ch in enumerate(body)) % 11
+        check = -sum(int(ch) * (10 - i) for i, ch in enumerate(body)) % 11 if body.isdigit() else 0
         variants.add(body + ("X" if check == 10 else str(check)))
-    if not plain:
-        return None
+    elif len(plain) == 10 and plain[:9].isdigit():
+        body = "978" + plain[:9]
+        variants.add(body + str(-sum(int(ch) * (3 if i % 2 else 1) for i, ch in enumerate(body)) % 10))
+    return variants
+
+
+def books_by_isbn(db: Session, isbn: str) -> list[Book]:
     stored = func.upper(func.replace(func.replace(Book.isbn, "-", ""), " ", ""))
-    return db.query(Book).filter(stored.in_(variants)).order_by(Book.id).first()
+    return db.query(Book).filter(stored.in_(isbn_variants(isbn))).order_by(Book.id).all()
+
+
+def find_book_by_isbn(db: Session, isbn: str) -> Book | None:
+    return next(iter(books_by_isbn(db, isbn)), None)
 
 
 # --- Правила ---

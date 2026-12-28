@@ -16,6 +16,7 @@ from app.schemas.circulation import (
     CardUpdate, CopyCreate, CopyUpdate, LoanCreate, NoticesRead, ReturnCreate, Rules,
 )
 from app.services import circulation as svc
+from app.services import circulation_books as shelf
 from app.services import circulation_reports as reports
 from app.services.search_sync import index_book_in_search
 from app.utils.authz import AuthUser, get_current_user, introspection_url, is_staff, require_roles
@@ -183,7 +184,7 @@ def scan(code: str = Query(min_length=1, max_length=128), db: Session = Depends(
         return {"type": "copy", "code": code, "copy": copy_out(db, copy, svc.open_loan(db, copy.id))}
     if svc.is_isbn13(code):
         book = svc.find_book_by_isbn(db, code)
-        return {"type": "isbn", "code": code, "book": book_out(book) if book else None}
+        return {"type": "isbn", "code": code, "book": book_out(book) if book else None, "options": shelf.find_books(db, code)}
     return {"type": "unknown", "code": code}
 
 
@@ -290,6 +291,12 @@ def list_copies(q: Optional[str] = Query(None, max_length=100), book_id: Optiona
     return {"total": total, "items": [copy_out(db, c, loans.get(c.id)) for c in copies]}
 
 
+@router.get("/books", dependencies=[Depends(staff_only)])
+def find_books(q: str = Query(min_length=2, max_length=200), db: Session = Depends(get_db)):
+    """Книги каталога и КАБИС, для которых можно создать экземпляр."""
+    return shelf.find_books(db, q)
+
+
 @router.post("/copies", status_code=201)
 def create_copies(payload: CopyCreate, background_tasks: BackgroundTasks, user: AuthUser = Depends(staff_only),
                   db: Session = Depends(get_db)):
@@ -303,6 +310,8 @@ def create_copies(payload: CopyCreate, background_tasks: BackgroundTasks, user: 
         book.authors = _ensure_authors(db, data.authors)
         db.add(book)
         db.flush()
+    elif payload.kabis_id is not None:
+        book = shelf.book_from_kabis(db, payload.kabis_id, count=payload.count)
     else:
         book = db.get(Book, payload.book_id)
         if not book:

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Btn, Empty, Message, Modal, type MessageData } from "@/components/circulation/ui";
-import { tc } from "@/features/circulation/api";
+import CopyForm from "@/components/circulation/CopyForm";
+import LabelPrint from "@/components/circulation/LabelPrint";
+import { tc, type BookOption, type Copy } from "@/features/circulation/api";
 import { usePaged } from "@/features/circulation/usePaged";
 import { kabis, kabisError, openKabisFile, tk, type KabisBook, type KabisStatus } from "@/features/kabis/api";
 import { useLangVersion } from "@/pages/insights/shared";
 import "@/styles/circulation.css";
 
 const LANGS = ["ru", "kk", "en"] as const;
+const asOption = (b: KabisBook): BookOption => ({ book_id: null, kabis_id: b.id, title: b.title, authors: b.authors ? [b.authors] : [], year: b.year, isbn: b.isbn, published: b.published, places: b.copies.map((c) => c.place), copies: 0 });
 const copiesTotal = (book: KabisBook) => book.copies.reduce((sum, c) => sum + c.count, 0);
 
 export default function KabisPage() {
@@ -16,6 +19,8 @@ export default function KabisPage() {
   const [files, setFiles] = useState(false);
   const [lang, setLang] = useState("");
   const [book, setBook] = useState<KabisBook | null>(null);
+  const [adding, setAdding] = useState<KabisBook | null>(null);
+  const [labels, setLabels] = useState<Copy[] | null>(null);
   const [status, setStatus] = useState<KabisStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const list = usePaged((limit, offset) => kabis.books({ q, files, lang, limit, offset }), [q, files, lang]);
@@ -68,12 +73,14 @@ export default function KabisPage() {
         </table></div>
       ) : <Empty>{list.loading ? tc("common.loading") : status && !status.books ? tk("never") : tc("copy.emptySearch")}</Empty>}
       {list.hasMore ? <Btn onClick={list.more} disabled={list.loading}>{tc("common.more")}</Btn> : null}
-      {book ? <BookDetails book={book} onClose={() => setBook(null)} /> : null}
+      {book ? <BookDetails book={book} onClose={() => setBook(null)} onAdd={() => { setAdding(book); setBook(null); }} /> : null}
+      {adding ? <CopyForm book={asOption(adding)} onCancel={() => setAdding(null)} onSaved={(saved) => { setAdding(null); setLabels(saved); }} /> : null}
+      {labels ? <LabelPrint copies={labels} onClose={() => setLabels(null)} /> : null}
     </div>
   );
 }
 
-function BookDetails({ book, onClose }: { book: KabisBook; onClose: () => void }) {
+function BookDetails({ book, onClose, onAdd }: { book: KabisBook; onClose: () => void; onAdd: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const open = async (index: number) => {
@@ -96,6 +103,7 @@ function BookDetails({ book, onClose }: { book: KabisBook; onClose: () => void }
         ))}</ul>
       ) : null}
       <Message message={error ? { tone: "error", text: error } : null} />
+      <div className="circ-row"><Btn onClick={onAdd}>{tc("desk.newCopy")}</Btn></div>
     </Modal>
   );
 }

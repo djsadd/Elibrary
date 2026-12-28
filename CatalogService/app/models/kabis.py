@@ -1,7 +1,7 @@
 """Копия каталога КАБИС. Хранится отдельно от books: это список чужой системы, он только читается."""
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -28,6 +28,14 @@ class KabisBook(Base):
     files: Mapped[list] = mapped_column(JSON, default=list)  # [{name, path}] в /res/ КАБИС или [{name, url}]
     has_files: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     search: Mapped[str] = mapped_column(Text)  # всё, по чему ищем, в нижнем регистре
+
+
+class KabisLink(Base):
+    """Книга каталога, созданная по записи КАБИС или совпавшая с ней. Переживает обновление списка КАБИС."""
+    __tablename__ = "kabis_links"
+
+    kabis_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    book_id: Mapped[int] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), index=True)
 
 
 class KabisSync(Base):
