@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
@@ -137,6 +138,17 @@ def get_employee_info(
     if isinstance(data, dict):
         return data
     return {"data": data}
+
+
+_KAZAKH_TO_RUSSIAN = str.maketrans("әғқңөұүһіё", "агкноуухие")
+
+
+def login_matches_name(login: str, first_name: Any, last_name: Any) -> bool:
+    """True if a "Surname_Name" login contains both names of the record that Platonus returned."""
+    def words(value: Any) -> set[str]:
+        return set(re.findall(r"[^\W_]+", str(value or "").lower().translate(_KAZAKH_TO_RUSSIAN)))
+    first, last = words(first_name), words(last_name)
+    return bool(first and last) and (first | last) <= words(login)
 
 
 # Platonus does not document its payload, so several likely spellings are accepted; unknown ones are ignored.

@@ -53,10 +53,33 @@ def test_platonus_role_decides_whose_record_is_read(probe):
             reads.clear()
             p.get_roles = lambda **k: [{"name": n} for n in names]
             return c.post("/auth/platonus", json={"login": "a", "password": "b"}).status_code
-        for names in (["Администратор системы"], ["Отдел по работе со студентами"], ["Кадры"], []):
+        for names in (["Отдел по работе со студентами"], ["Кадры"], []):
             assert enter(*names) == 403 and reads == [], names
         with SessionLocal() as db:
             assert db.query(User).count() == 1
         assert enter("Студент") == 200 and reads == ["student"]
         assert enter("Администратор системы", "Преподаватель") == 200 and reads == ["employee"]
+
+        # Technical staff: own record only, existing Elib role kept, nothing elevated.
+        with SessionLocal() as db:
+            db.add(User(id=50, email="boss@example.com", hashed_password="x", iin="030303500789", role="admin", is_active=True))
+            db.commit()
+        def tech(login, iin, first, last, *names):
+            reads.clear()
+            p.get_roles = lambda **k: [{"name": n} for n in names]
+            p.get_employee_info = lambda **k: reads.append("employee") or {"employee": {"iin": iin, "firstname": first, "lastname": last}}
+            return c.post("/auth/platonus", json={"login": login, "password": "b"})
+        roles = ("Администратор системы (ЦОС)", "WEB-программист")
+        before = SessionLocal().query(User).count()
+        for first, last in (("Айнұр", "Бақтыбай"), ("Ерасыл", "Иванов"), (None, None), ("", "Бахытжанулы")):
+            assert tech("Бахытжанулы_Ерасыл", "010101500123", first, last, *roles).status_code == 403, last
+        assert SessionLocal().query(User).count() == before
+        for role in roles:
+            r = tech("Бахытжанулы_Ерасыл", "030303500789", "Ерасыл", "Бахытжанұлы", role)
+            assert r.status_code == 200 and reads == ["employee"], r.text
+            assert str(tokens.decode(r.json()["access_token"])["sub"]) == "50"
+        assert tech("Новый_Иван", "040404500111", "Иван", "Новый", *roles).status_code == 200
+        with SessionLocal() as db:
+            assert db.get(User, 50).role == "admin"
+            assert db.query(User).filter_by(iin="040404500111").one().role == "student"
     ''')

@@ -439,7 +439,12 @@ def platonus_login(req: PlatonusLoginRequest, request: Request, db: Session = De
     # personID is only unique within students or within employees, so the record to read must follow from
     # a known role. Guessing here signs the person in to the account of whoever shares that number.
     is_student = any(name.startswith(("студент", "магистрант", "докторант", "выпускник")) for name in role_names)
-    if not (is_student or _has("библиотек") or _has("преподав")):
+    # Technical staff are read as employees, but only accepted if the record carries the name in their login.
+    is_tech = not (is_student or _has("библиотек") or _has("преподав")) and any(
+        name.startswith(("администратор системы", "web-программист", "веб-программист", "веб программист"))
+        for name in role_names
+    )
+    if not (is_student or is_tech or _has("библиотек") or _has("преподав")):
         audit_event("auth.platonus_failed", request, success=False, reason="unsupported_role", extra={"ip": ip, "roles": role_names})
         raise HTTPException(status_code=403, detail="Вход через Platonus доступен студентам, преподавателям и библиотекарям")
 
@@ -451,7 +456,7 @@ def platonus_login(req: PlatonusLoginRequest, request: Request, db: Session = De
             role = "librarian"
             info = platonus_rest.get_employee_info(session=session, person_id=person_id, org_id=3, lang="ru", dn=1)
         else:
-            role = "teacher"
+            role = None if is_tech else "teacher"
             info = platonus_rest.get_employee_info(session=session, person_id=person_id, org_id=3, lang="ru", dn=1)
     except requests.RequestException as e:
         audit_event("auth.platonus_failed", request, success=False, reason="upstream_unavailable", extra={"ip": ip, "error": str(e)})
@@ -464,7 +469,7 @@ def platonus_login(req: PlatonusLoginRequest, request: Request, db: Session = De
         raise HTTPException(502, "Invalid response from authentication service")
 
     desired_role = None
-    if role in {"teacher", "librarian"}:
+    if is_tech or role in {"teacher", "librarian"}:
         employee = info.get("employee") or info.get("person") or {}
         iin = employee.get("iin") or info.get("iin")
         corporate_email = (
@@ -503,6 +508,9 @@ def platonus_login(req: PlatonusLoginRequest, request: Request, db: Session = De
             or info.get("lastname")
             or info.get("last_name")
         )
+    if is_tech and not platonus_rest.login_matches_name(req.login, first_name, last_name):
+        audit_event("auth.platonus_failed", request, success=False, reason="identity_mismatch", extra={"ip": ip, "roles": role_names})
+        raise HTTPException(status_code=403, detail="Не удалось подтвердить личность по данным Platonus. Обратитесь к администратору библиотеки")
     if not iin:
         raise HTTPException(status_code=400, detail="Account sign-in missing fields: iin")
 
