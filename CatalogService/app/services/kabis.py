@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import logging
 import re
+import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
@@ -21,6 +22,7 @@ log = logging.getLogger(__name__)
 PAGE = 300  # наибольший размер страницы в КАБИС.Web
 STALE = timedelta(minutes=5)  # дольше страница не грузится: значит, загрузка оборвалась вместе с сервисом
 LINK_TTL = 2 * 60 * 60
+LINK_KEY = secrets.token_bytes(32)  # свой у каждого запуска: сервис работает одним процессом, после перезапуска ссылку берут заново
 
 
 class KabisError(Exception):
@@ -166,10 +168,7 @@ def open_file(file: dict, range_header: str | None) -> requests.Response:
 
 
 def _signature(book_id: int, number: int, expires: int) -> str:
-    key = settings.SEARCH_ADMIN_TOKEN
-    if len(key) < 32:
-        raise KabisError("kabis_off")
-    return hmac.new(key.encode(), f"kabis-file:{book_id}:{number}:{expires}".encode(), hashlib.sha256).hexdigest()
+    return hmac.new(LINK_KEY, f"kabis-file:{book_id}:{number}:{expires}".encode(), hashlib.sha256).hexdigest()
 
 
 def sign_file(book_id: int, number: int) -> dict:

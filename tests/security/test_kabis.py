@@ -54,7 +54,6 @@ def test_kabis_sync_access_and_files(probe):
         from app.services import kabis
         from app.utils.authz import AuthUser, get_current_user
         settings.KABIS_URL = f"http://127.0.0.1:{{server.server_port}}/"
-        settings.SEARCH_ADMIN_TOKEN = "k" * 40
         kabis.PAGE = 2
         c = TestClient(app)
         def role(name): app.dependency_overrides[get_current_user] = lambda: AuthUser(user_id=1, roles=[name])
