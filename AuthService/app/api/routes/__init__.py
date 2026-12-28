@@ -436,19 +436,23 @@ def platonus_login(req: PlatonusLoginRequest, request: Request, db: Session = De
         register_login_failure(email=None, ip=ip)
         raise HTTPException(status_code=403, detail="Доступ запрещен для роли 'деканат'")
 
+    # personID is only unique within students or within employees, so the record to read must follow from
+    # a known role. Guessing here signs the person in to the account of whoever shares that number.
+    is_student = any(name.startswith(("студент", "магистрант", "докторант", "выпускник")) for name in role_names)
+    if not (is_student or _has("библиотек") or _has("преподав")):
+        audit_event("auth.platonus_failed", request, success=False, reason="unsupported_role", extra={"ip": ip, "roles": role_names})
+        raise HTTPException(status_code=403, detail="Вход через Platonus доступен студентам, преподавателям и библиотекарям")
+
     try:
-        if _has("студент"):
+        if is_student:
             role = "student"
             info = platonus_rest.get_student_info(session=session, person_id=person_id, lang="ru")
         elif _has("библиотек"):
             role = "librarian"
             info = platonus_rest.get_employee_info(session=session, person_id=person_id, org_id=3, lang="ru", dn=1)
-        elif _has("преподав"):
+        else:
             role = "teacher"
             info = platonus_rest.get_employee_info(session=session, person_id=person_id, org_id=3, lang="ru", dn=1)
-        else:
-            role = None
-            info = platonus_rest.get_student_info(session=session, person_id=person_id, lang="ru")
     except requests.RequestException as e:
         audit_event("auth.platonus_failed", request, success=False, reason="upstream_unavailable", extra={"ip": ip, "error": str(e)})
         raise HTTPException(502, "Authentication service unavailable")
