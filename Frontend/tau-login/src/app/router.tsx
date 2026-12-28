@@ -1,6 +1,6 @@
 import PageMotion from "@/components/layout/PageMotion";
 import RouteError from "@/components/layout/RouteError";
-import { createBrowserRouter, RouterProvider, Navigate, useLocation } from "react-router-dom";
+import { createBrowserRouter, RouterProvider, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import type { ComponentType, ReactNode } from "react";
 import LoginPage from "../pages/auth/LoginPage";
@@ -59,6 +59,12 @@ function RootGate() {
     return <Navigate to="/login" replace state={{ from: loc }} />;
   }
   return <AppLayout />;
+}
+
+// Circulation used to live inside the admin panel; saved links keep working.
+function OldCirculationRedirect() {
+  const loc = useLocation();
+  return <Navigate to={loc.pathname.replace(/^\/admin/, "") + loc.search} replace />;
 }
 
 function WithTitle({ title, children }: { title: string; children: ReactNode }) {
@@ -120,6 +126,20 @@ const router = createBrowserRouter([{ element: <PageMotion />, errorElement: <Ro
         ],
       },
       {
+        path: "circulation",
+        element: <AdminRouteSync><Outlet /></AdminRouteSync>,
+        children: [{
+          lazy: loadPage(() => import("../pages/admin/circulation/CirculationLayout"), "Circulation - TAU"),
+          children: [
+            { index: true, lazy: loadPage(() => import("../pages/admin/circulation/DeskPage"), "Circulation desk - TAU") },
+            { path: "loans", lazy: loadPage(() => import("../pages/admin/circulation/LoansPage"), "Loans - TAU") },
+            { path: "copies", lazy: loadPage(() => import("../pages/admin/circulation/CopiesPage"), "Book copies - TAU") },
+            { path: "stats", lazy: loadPage(() => import("../pages/admin/circulation/StatsPage"), "Circulation analytics - TAU") },
+            { path: "rules", lazy: loadPage(() => import("../pages/admin/circulation/RulesPage"), "Lending rules - TAU") },
+          ],
+        }],
+      },
+      {
         path: "content",
         element: (
           <AdminOnlyRouteSync>
@@ -169,17 +189,7 @@ const router = createBrowserRouter([{ element: <PageMotion />, errorElement: <Ro
             { path: "playlists", lazy: loadPage(() => import("../pages/admin/sections/PlaylistsListPage"), "Admin Playlists - TAU") },
             { path: "playlists/new", lazy: loadPage(() => import("../pages/admin/CreatePlaylistPage"), "Add Playlist - TAU") },
             { path: "playlists/:id/edit", lazy: loadPage(() => import("../pages/admin/EditPlaylistPage"), "Edit Playlist - TAU") },
-            {
-              path: "circulation",
-              lazy: loadPage(() => import("../pages/admin/circulation/CirculationLayout"), "Circulation - TAU"),
-              children: [
-                { index: true, lazy: loadPage(() => import("../pages/admin/circulation/DeskPage"), "Circulation desk - TAU") },
-                { path: "loans", lazy: loadPage(() => import("../pages/admin/circulation/LoansPage"), "Loans - TAU") },
-                { path: "copies", lazy: loadPage(() => import("../pages/admin/circulation/CopiesPage"), "Book copies - TAU") },
-                { path: "stats", lazy: loadPage(() => import("../pages/admin/circulation/StatsPage"), "Circulation analytics - TAU") },
-                { path: "rules", lazy: loadPage(() => import("../pages/admin/circulation/RulesPage"), "Lending rules - TAU") },
-              ],
-            },
+            { path: "circulation/*", element: <OldCirculationRedirect /> },
             { path: "users", lazy: loadPage(() => import("../pages/admin/sections/UsersPage"), "Admin Users - TAU") },
             { path: "users/:id", lazy: loadPage(() => import("../pages/admin/sections/UserDetailPage"), "User Details - TAU") },
             { path: "authors", lazy: loadPage(() => import("../pages/admin/sections/AuthorsPage"), "Admin Authors - TAU") },

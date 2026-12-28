@@ -43,6 +43,7 @@ export default function Sidebar() {
     { to: "/insights", label: t("insights.my.nav"), icon: InsightsIcon },
     ...(isAdmin
       ? ([
+          { to: "/circulation", label: t("circ.nav"), icon: CirculationIcon },
           { to: "/admin", label: t("nav.admin"), icon: AdminIcon },
           { to: "/analytics", label: t("nav.analytics"), icon: AnalyticsIcon },
           ...(isContentAdmin ? [{ to: "/content", label: t("nav.content"), icon: ContentIcon }] : []),
@@ -133,6 +134,14 @@ function CardIcon({ className = "", ...props }: SVGProps<SVGSVGElement>) {
     <svg {...props} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M7 9h6M7 15v-2M10 15v-2M13 15v-2M17 15v-2" />
+    </svg>
+  );
+}
+
+function CirculationIcon({ className = "", ...props }: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
     </svg>
   );
 }
