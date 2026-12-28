@@ -15,6 +15,7 @@ from app.api import (
     catalog_playlists,
     catalog_subjects,
     catalog_userbooks,
+    circulation,
 )
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
@@ -33,3 +34,4 @@ router.include_router(catalog_admin.router)
 router.include_router(catalog_import.router)
 router.include_router(catalog_content.router)
 router.include_router(catalog_ai.router)
+router.include_router(circulation.router)

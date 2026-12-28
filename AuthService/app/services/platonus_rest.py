@@ -137,3 +137,25 @@ def get_employee_info(
     if isinstance(data, dict):
         return data
     return {"data": data}
+
+
+# Platonus does not document its payload, so several likely spellings are accepted; unknown ones are ignored.
+_STUDY_KEYS = {
+    "faculty": ("facultyname", "faculty", "facultynameru"),
+    "group_name": ("groupname", "studygroupname", "studygroup", "group"),
+}
+
+
+def study_info(info: dict[str, Any]) -> dict[str, str]:
+    """Faculty and group from a studentInfo payload; only the values that were found."""
+    sources = [x for x in (info.get("student"), info) if isinstance(x, dict)]
+    found: dict[str, str] = {}
+    for field, keys in _STUDY_KEYS.items():
+        for source in sources:
+            flat = {str(k).lower().replace("_", ""): v for k, v in source.items()}
+            for value in (flat.get(key) for key in keys):
+                if isinstance(value, dict):
+                    value = value.get("name") or value.get("nameRu") or value.get("nameru")
+                if isinstance(value, str) and value.strip() and not value.strip().isdigit():
+                    found.setdefault(field, value.strip()[:255])
+    return found

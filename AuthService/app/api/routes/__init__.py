@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, func
+from sqlalchemy import and_, or_, func
 from typing import Optional
 from pydantic import EmailStr, TypeAdapter
 import logging
@@ -535,6 +535,13 @@ def platonus_login(req: PlatonusLoginRequest, request: Request, db: Session = De
             u.role = desired_role
             db.commit()
             db.refresh(u)
+    # Faculty and group change every year, so take the current values from Platonus on each login.
+    study = platonus_rest.study_info(info)
+    if any(getattr(u, field) != value for field, value in study.items()):
+        for field, value in study.items():
+            setattr(u, field, value)
+        db.commit()
+        db.refresh(u)
     # backfill missing names from Platonus
     if u and (first_name or last_name):
         changed = False
@@ -819,10 +826,15 @@ def list_users(
     safe_limit = max(1, min(limit, 200))
     safe_offset = max(0, offset)
     query = db.query(User)
-    if q:
+    if q and q.strip():
         like = f"%{q.strip()}%"
+        # «Иванов Иван»: каждое слово ищется в имени или фамилии, в любом порядке
+        full_name = and_(*(
+            or_(User.first_name.ilike(f"%{word}%"), User.last_name.ilike(f"%{word}%")) for word in q.split()
+        ))
         query = query.filter(
             or_(
+                full_name,
                 User.email.ilike(like),
                 User.iin.ilike(like),
                 User.role.ilike(like),
