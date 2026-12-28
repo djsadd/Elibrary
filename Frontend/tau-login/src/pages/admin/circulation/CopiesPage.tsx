@@ -2,7 +2,7 @@ import { useState } from "react";
 import { circulation, errorText, tc, type Copy, type CopyStatus } from "@/features/circulation/api";
 import { usePaged } from "@/features/circulation/usePaged";
 import CopyForm from "@/components/circulation/CopyForm";
-import LabelSheet from "@/components/circulation/LabelSheet";
+import LabelPrint from "@/components/circulation/LabelPrint";
 import { Btn, Empty, Message, type MessageData } from "@/components/circulation/ui";
 
 const FILTERS = ["all", "available", "on_loan", "lost", "written_off"] as const;
@@ -13,7 +13,7 @@ export default function CopiesPage() {
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [chosen, setChosen] = useState<Map<number, Copy>>(new Map());
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState<Copy[] | null>(null);
   const [message, setMessage] = useState<MessageData | null>(null);
   const list = usePaged((limit, offset) => circulation.copies({ q, status: status === "all" ? undefined : status, limit, offset }), [status, q]);
 
@@ -27,12 +27,13 @@ export default function CopiesPage() {
   return (
     <div>
       <div className="circ-head"><h2>{tc("copy.title")} <small>{list.total}</small></h2>
-        <div className="circ-row">{chosen.size ? <Btn onClick={() => setPrinting(true)}>{tc("copy.printSelected", { n: chosen.size })}</Btn> : null}<Btn kind="primary" onClick={() => { setAdding(true); setMessage(null); }}>{tc("copy.add")}</Btn></div>
+        <div className="circ-row">{chosen.size ? <Btn onClick={() => setPrinting([...chosen.values()])}>{tc("copy.printSelected", { n: chosen.size })}</Btn> : null}<Btn kind="primary" onClick={() => { setAdding(true); setMessage(null); }}>{tc("copy.add")}</Btn></div>
       </div>
       {adding ? <CopyForm onCancel={() => setAdding(false)} onSaved={(copies) => {
         setAdding(false);
         setChosen(new Map(copies.map((c) => [c.id, c])));
         setMessage({ tone: "ok", text: tc("copy.created", { n: copies.length }) });
+        setPrinting(copies);
         list.reload();
       }} /> : null}
       <div className="circ-filters">
@@ -42,7 +43,7 @@ export default function CopiesPage() {
       <Message message={list.error ? { tone: "error", text: list.error } : message} />
       {list.items.length ? (
         <div className="circ-table"><table>
-          <thead><tr><th><span className="sr-only">{tc("copy.select")}</span></th><th>{tc("loans.book")}</th><th>{tc("copy.barcode")}</th><th>{tc("copy.inventory")}</th><th>{tc("copy.location")}</th><th>{tc("copy.statusLabel")}</th></tr></thead>
+          <thead><tr><th><span className="sr-only">{tc("copy.select")}</span></th><th>{tc("loans.book")}</th><th>{tc("copy.barcode")}</th><th>{tc("copy.inventory")}</th><th>{tc("copy.location")}</th><th>{tc("copy.statusLabel")}</th><th>{tc("label.one")}</th></tr></thead>
           <tbody>{list.items.map((copy) => (
             <tr key={copy.id}>
               <td><input type="checkbox" aria-label={`${tc("copy.select")}: ${copy.barcode}`} checked={chosen.has(copy.id)} onChange={() => toggle(copy)} /></td>
@@ -53,12 +54,13 @@ export default function CopiesPage() {
                   {(["available", "lost", "written_off"] as const).map((s) => <option key={s} value={s}>{tc(`copy.status.${s}`)}</option>)}
                 </select>
               )}</td>
+              <td><Btn aria-label={`${tc("common.print")}: ${copy.barcode}`} onClick={() => setPrinting([copy])}>{tc("common.print")}</Btn></td>
             </tr>
           ))}</tbody>
         </table></div>
       ) : <Empty>{list.loading ? tc("common.loading") : tc(q || status !== "all" ? "copy.emptySearch" : "copy.empty")}</Empty>}
       {list.hasMore ? <Btn onClick={list.more} disabled={list.loading}>{tc("common.more")}</Btn> : null}
-      {printing ? <LabelSheet copies={[...chosen.values()]} onDone={() => setPrinting(false)} /> : null}
+      {printing ? <LabelPrint copies={printing} onClose={() => setPrinting(null)} /> : null}
     </div>
   );
 }

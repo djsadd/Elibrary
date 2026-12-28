@@ -6,14 +6,14 @@ import { Btn, Field, Message } from "./ui";
 type FoundBook = { id: number; title: string; year?: string | null; authors?: { name: string }[] };
 
 /** Link a barcode to a catalogue book (or a new one). With no barcode the system creates it. */
-export default function CopyForm({ code = "", book: initialBook = null, onSaved, onCancel }: {
-  code?: string; book?: BookInfo | null; onSaved: (copies: Copy[]) => void; onCancel: () => void;
+export default function CopyForm({ code = "", title = "", book: initialBook = null, onSaved, onCancel }: {
+  code?: string; title?: string; book?: BookInfo | null; onSaved: (copies: Copy[]) => void; onCancel: () => void;
 }) {
   const [mode, setMode] = useState<"catalog" | "new">("catalog");
   const [book, setBook] = useState<{ id: number; title: string } | null>(initialBook);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(title);
   const [found, setFound] = useState<FoundBook[] | null>(null);
-  const [fields, setFields] = useState({ title: "", authors: "", year: "", isbn: "", barcode: code, inventory: "", location: "", count: "1" });
+  const [fields, setFields] = useState({ title, authors: "", year: "", isbn: "", barcode: code, inventory: "", location: "", count: "1" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const bind = (key: keyof typeof fields) => ({ value: fields[key], onChange: (e: { target: { value: string } }) => setFields((f) => ({ ...f, [key]: e.target.value })) });

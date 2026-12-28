@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, FormEvent, InputHTMLAttributes, ReactNode, RefObject } from "react";
 import { daysLeft, tc, type Loan } from "@/features/circulation/api";
 
 export function Btn({ kind = "plain", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "plain" | "danger" }) {
@@ -7,6 +7,19 @@ export function Btn({ kind = "plain", className = "", ...props }: ButtonHTMLAttr
 
 export function Field({ label, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   return <label className="circ-field"><span>{label}</span><input {...props} />{hint ? <small>{hint}</small> : null}</label>;
+}
+
+/** A field for a barcode scanner or for typing; Enter (which scanners send) submits it. */
+export function ScanField({ id, label, placeholder, value, onChange, onSubmit, busy, inputRef }: {
+  id: string; label: string; placeholder: string; value: string; onChange: (value: string) => void;
+  onSubmit: (e: FormEvent) => void; busy: boolean; inputRef: RefObject<HTMLInputElement | null>;
+}) {
+  return (
+    <form className="circ-find" onSubmit={onSubmit}>
+      <label htmlFor={id}>{label}</label>
+      <div><input id={id} ref={inputRef} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete="off" spellCheck={false} maxLength={100} /><Btn type="submit" kind="primary" disabled={busy}>{tc("common.search")}</Btn></div>
+    </form>
+  );
 }
 
 export type MessageData = { tone: "ok" | "error" | "info"; text: string };

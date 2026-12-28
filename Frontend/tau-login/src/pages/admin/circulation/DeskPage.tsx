@@ -1,31 +1,61 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { cardNumberText, circulation, dateText, errorText, roleText, tc, type BookInfo, type Copy, type Loan, type Reader, type ReaderDetails } from "@/features/circulation/api";
 import CopyForm from "@/components/circulation/CopyForm";
-import LabelSheet from "@/components/circulation/LabelSheet";
+import LabelPrint from "@/components/circulation/LabelPrint";
 import LibraryCardDocument from "@/components/circulation/LibraryCardDocument";
 import PrintLayer from "@/components/circulation/PrintLayer";
-import { Btn, DueBadge, Empty, Message, type MessageData } from "@/components/circulation/ui";
+import { Btn, DueBadge, Empty, Message, ScanField, type MessageData } from "@/components/circulation/ui";
 
-/** Names and IINs are searched for; everything else is a scanned code (including one typed in a Kazakh layout). */
-function isReaderQuery(text: string): boolean {
-  if (/^\d{12}$/.test(text)) return true;
-  if (/^["әіңғ,.үұқ]+$/i.test(text)) return false;
-  return text.length >= 2 && !/\d/.test(text);
+/** A scanner in a Kazakh keyboard layout types these characters instead of digits. */
+const isLayoutScan = (text: string) => /^["әіңғ,.үұқ]+$/i.test(text);
+/** Names and IINs are searched for; everything else is a scanned code. */
+const isReaderQuery = (text: string) => /^\d{12}$/.test(text) || (text.length >= 2 && !isLayoutScan(text) && !/\d/.test(text));
+const isTitleQuery = (text: string) => text.length >= 2 && !isLayoutScan(text) && /\p{L}{2}/u.test(text);
+/** Codes the system made up: such a copy has no sticker yet. */
+const needsLabel = (copy: Copy) => /^20\d{8}$/.test(copy.barcode);
+
+/** Suggestions while typing. A scan ends with Enter and clears the field before the delay is over. */
+function useSuggestions<T>(text: string, wanted: (q: string) => boolean, load: (q: string) => Promise<T[]>, onError: (e: unknown) => void) {
+  const [found, setFound] = useState<{ q: string; items: T[] } | null>(null);
+  const q = text.trim();
+  const active = wanted(q);
+  useEffect(() => {
+    if (!active) return;
+    let stale = false;
+    const timer = window.setTimeout(() => {
+      load(q).then((items) => { if (!stale) setFound({ q, items }); }, (e) => { if (!stale) onError(e); });
+    }, 300);
+    return () => { stale = true; window.clearTimeout(timer); };
+    // The callbacks only use stable setters and the API.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, active]);
+  return active && found?.q === q ? found.items : null;
 }
 
+const findReaders = (q: string) => circulation.findReaders(q);
+const findCopies = (q: string) => circulation.copies({ q, limit: 8 }).then((page) => page.items);
+
 export default function DeskPage() {
-  const input = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState("");
+  const readerInput = useRef<HTMLInputElement>(null);
+  const bookInput = useRef<HTMLInputElement>(null);
+  const [readerText, setReaderText] = useState("");
+  const [bookText, setBookText] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<MessageData | null>(null);
   const [reader, setReader] = useState<ReaderDetails | null>(null);
-  const [found, setFound] = useState<Reader[] | null>(null);
   const [copy, setCopy] = useState<Copy | null>(null);
-  const [adding, setAdding] = useState<{ code: string; book: BookInfo | null } | null>(null);
+  const [adding, setAdding] = useState<{ code: string; title: string; book: BookInfo | null } | null>(null);
   const [printing, setPrinting] = useState<"card" | "label" | null>(null);
+  const [labels, setLabels] = useState<Copy[]>([]);
+  const fail = (e: unknown) => setMessage({ tone: "error", text: errorText(e) });
+  const readers = useSuggestions<Reader>(readerText, isReaderQuery, findReaders, fail);
+  const copies = useSuggestions<Copy>(bookText, isTitleQuery, findCopies, fail);
 
-  // A scanner types into the focused field, so focus returns here after every action.
-  useEffect(() => { if (!busy && !adding && !printing) input.current?.focus(); }, [busy, adding, printing]);
+  // A scanner types into the focused field: first the reader's step, then the book's.
+  const readerId = reader?.user_id;
+  useEffect(() => {
+    if (!busy && !adding && !printing) (readerId || bookInput.current?.value ? bookInput : readerInput).current?.focus();
+  }, [busy, adding, printing, readerId]);
 
   const run = async (work: () => Promise<MessageData | null | void>) => {
     if (busy) return;
@@ -39,7 +69,7 @@ export default function DeskPage() {
       setBusy(false);
     }
   };
-  const openReader = async (id: number) => { setReader(await circulation.reader(id)); setFound(null); };
+  const openReader = async (id: number) => { setReader(await circulation.reader(id)); setReaderText(""); };
   const refreshReader = async () => { if (reader) setReader(await circulation.reader(reader.user_id)); };
 
   const accept = async (barcode: string): Promise<MessageData> => {
@@ -50,35 +80,54 @@ export default function DeskPage() {
     return { tone: "ok", text: loan.days_overdue ? `${done} ${tc("desk.returnedLate", { n: loan.days_overdue })}` : done };
   };
 
-  const submit = (e: FormEvent) => {
+  const openAdding = (code: string, title: string, book: BookInfo | null) => { setCopy(null); setBookText(""); setAdding({ code, title, book }); };
+
+  // Either field accepts any scan, so a librarian never has to aim: a card opens the reader, a book opens the book.
+  const submit = (e: FormEvent, step: "reader" | "book") => {
     e.preventDefault();
-    const value = text.trim();
+    const value = (step === "reader" ? readerText : bookText).trim();
     if (!value) return;
     void run(async () => {
       setAdding(null);
-      if (isReaderQuery(value)) {
-        const readers = await circulation.findReaders(value);
-        setText("");
-        if (readers.length === 1) await openReader(readers[0].user_id);
-        else setFound(readers);
-        return readers.length ? null : { tone: "info", text: tc("desk.notFound") };
+      if (step === "reader" && isReaderQuery(value)) {
+        const items = await findReaders(value);
+        return items.length === 1 ? openReader(items[0].user_id) : undefined; // several or none: the list below shows it
       }
       const scan = await circulation.scan(value);
-      setText("");
-      if (scan.type === "card") return openReader(scan.reader.user_id);
+      const clear = () => (step === "reader" ? setReaderText("") : setBookText(""));
+      if (scan.type === "card") { clear(); return openReader(scan.reader.user_id); }
       if (scan.type === "copy") {
+        clear();
         if (scan.copy.loan && !reader) return accept(scan.copy.barcode);
         setCopy(scan.copy);
         return;
       }
-      setCopy(null);
-      setAdding(scan.type === "isbn" ? { code: "", book: scan.book } : { code: scan.code, book: null });
-      return { tone: "info", text: scan.type === "isbn" ? tc("desk.isbn") : tc("desk.unknown", { code: scan.code }) };
+      if (scan.type === "isbn") {
+        clear();
+        openAdding("", "", scan.book);
+        return { tone: "info", text: tc("desk.isbn") };
+      }
+      if (step === "reader") { clear(); return { tone: "info", text: tc("desk.cardUnknown", { code: scan.code }) }; }
+      if (isTitleQuery(value)) {
+        const items = await findCopies(value);
+        if (items.length === 1) { clear(); setCopy(items[0]); return; }
+        if (items.length) return;
+        if (!/\d/.test(value)) { openAdding("", value, null); return { tone: "info", text: tc("desk.bookUnknown", { title: value }) }; }
+      }
+      openAdding(scan.code, "", null);
+      return { tone: "info", text: tc("desk.unknown", { code: scan.code }) };
     });
   };
 
   const issue = () => run(async () => {
-    const loan = await circulation.issue(reader!.user_id, copy!.barcode);
+    if (!reader!.card) await circulation.formCard(reader!.user_id);
+    let loan: Loan;
+    try {
+      loan = await circulation.issue(reader!.user_id, copy!.barcode);
+    } catch (e) {
+      await refreshReader(); // the card may have been created even though the loan was refused
+      throw e;
+    }
     setCopy(null);
     await refreshReader();
     return { tone: "ok", text: tc("desk.issuedOk", { book: loan.book.title, date: dateText(loan.due_date) }) };
@@ -95,29 +144,17 @@ export default function DeskPage() {
   return (
     <div className="circ-desk">
       <h2>{tc("desk.title")}</h2>
-      <form className="circ-scan" onSubmit={submit}>
-        <label htmlFor="circ-scan">{tc("desk.scanLabel")}</label>
-        <div><input id="circ-scan" ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={tc("desk.scanPlaceholder")} autoComplete="off" spellCheck={false} maxLength={100} /><Btn type="submit" kind="primary" disabled={busy}>{tc("common.search")}</Btn></div>
-        <p className="circ-note">{tc("desk.help")}</p>
-      </form>
+      <p className="circ-note">{tc("desk.help")}</p>
       <Message message={message} />
 
       {adding ? (
-        <CopyForm key={`${adding.code}:${adding.book?.id ?? ""}`} code={adding.code} book={adding.book} onCancel={() => { setAdding(null); setMessage(null); }}
-          onSaved={(copies) => { setAdding(null); setCopy(copies[0]); setMessage({ tone: "ok", text: tc("copy.created", { n: copies.length }) }); }} />
-      ) : null}
-
-      {found?.length ? (
-        <section className="circ-panel"><h3>{tc("desk.found")}: {found.length}</h3>
-          <ul className="circ-results">{found.map((r) => (
-            <li key={r.user_id}><button type="button" onClick={() => run(() => openReader(r.user_id))}><strong>{r.full_name || `#${r.user_id}`}</strong><span>{[r.group_name || roleText(r.role), r.iin_tail && tc("desk.iin", { n: r.iin_tail }), r.card ? cardNumberText(r.card.number) : tc("desk.noCard")].filter(Boolean).join(" · ")}</span></button></li>
-          ))}</ul>
-        </section>
+        <CopyForm key={`${adding.code}:${adding.title}:${adding.book?.id ?? ""}`} code={adding.code} title={adding.title} book={adding.book} onCancel={() => { setAdding(null); setMessage(null); }}
+          onSaved={(saved) => { setAdding(null); setCopy(saved[0]); setMessage({ tone: "ok", text: tc("copy.created", { n: saved.length }) }); if (needsLabel(saved[0])) { setLabels(saved); setPrinting("label"); } }} />
       ) : null}
 
       <div className="circ-desk__columns">
         <section className="circ-panel">
-          <h3>{tc("desk.reader")}</h3>
+          <h3>1. {tc("desk.reader")}</h3>
           {reader ? (
             <>
               <div className="circ-who"><strong>{reader.full_name || `#${reader.user_id}`}</strong><span>{[roleText(reader.role), reader.faculty, reader.group_name, reader.iin_tail && tc("desk.iin", { n: reader.iin_tail })].filter(Boolean).join(" · ")}</span></div>
@@ -127,7 +164,7 @@ export default function DeskPage() {
               ) : <p className="circ-message circ-message--info">{tc("desk.noCard")}</p>}
               <div className="circ-row">
                 {reader.card ? <><Btn onClick={() => setPrinting("card")}>{tc("card.print")}</Btn><Btn onClick={toggleBlock} disabled={busy}>{tc(reader.card.status === "active" ? "desk.block" : "desk.unblock")}</Btn></> : <Btn kind="primary" onClick={formCard} disabled={busy}>{tc("desk.formCard")}</Btn>}
-                <Btn onClick={() => { setReader(null); setMessage(null); input.current?.focus(); }}>{tc("desk.change")}</Btn>
+                <Btn onClick={() => { setReader(null); setMessage(null); }}>{tc("desk.change")}</Btn>
               </div>
               <h4>{tc("my.active")}: {reader.active.length}</h4>
               <ul className="circ-loans">{reader.active.map((loan) => (
@@ -139,27 +176,43 @@ export default function DeskPage() {
                 </li>
               ))}</ul>
             </>
-          ) : <Empty>{tc("desk.noReader")}</Empty>}
+          ) : (
+            <>
+              <ScanField id="circ-reader" inputRef={readerInput} label={tc("desk.readerLabel")} placeholder={tc("desk.readerPlaceholder")} value={readerText} onChange={setReaderText} onSubmit={(e) => submit(e, "reader")} busy={busy} />
+              {readers?.length ? (
+                <ul className="circ-results" aria-label={tc("desk.found")}>{readers.map((r) => (
+                  <li key={r.user_id}><button type="button" onClick={() => run(() => openReader(r.user_id))}><strong>{r.full_name || `#${r.user_id}`}</strong><span>{[r.group_name || roleText(r.role), r.iin_tail && tc("desk.iin", { n: r.iin_tail }), r.card ? cardNumberText(r.card.number) : tc("desk.noCard")].filter(Boolean).join(" · ")}</span></button></li>
+                ))}</ul>
+              ) : <Empty>{tc(readers ? "desk.notFound" : "desk.noReader")}</Empty>}
+            </>
+          )}
         </section>
 
         <section className="circ-panel">
-          <h3>{tc("desk.book")}</h3>
-          {copy ? (
+          <h3>2. {tc("desk.book")}</h3>
+          <ScanField id="circ-book" inputRef={bookInput} label={tc("desk.bookLabel")} placeholder={tc("desk.bookPlaceholder")} value={bookText} onChange={setBookText} onSubmit={(e) => submit(e, "book")} busy={busy} />
+          {copies?.length ? (
+            <ul className="circ-results" aria-label={tc("desk.book")}>{copies.map((c) => (
+              <li key={c.id}><button type="button" onClick={() => { setCopy(c); setBookText(""); setAdding(null); setMessage(null); }}><strong>{c.book.title}</strong><span>{[c.book.authors.join(", "), c.barcode, tc(`copy.status.${c.status}`)].filter(Boolean).join(" · ")}</span></button></li>
+            ))}</ul>
+          ) : copies ? <Empty>{tc("desk.searchNoCopies")}</Empty> : null}
+          {copy && !copies ? (
             <>
               <div className="circ-who"><strong>{copy.book.title}</strong><span>{[copy.book.authors.join(", "), copy.book.year].filter(Boolean).join(" · ")}</span></div>
               <p className="circ-note">{copy.barcode}{copy.inventory_number ? ` · ${copy.inventory_number}` : ""}{copy.location ? ` · ${copy.location}` : ""}</p>
               {copy.loan ? <p className="circ-message circ-message--info">{tc("desk.onLoan", { reader: copy.loan.reader.full_name })}</p> : <span className={`circ-badge ${copy.status === "available" ? "is-good" : "is-bad"}`}>{tc(`copy.status.${copy.status}`)}</span>}
-              {!reader && copy.status === "available" ? <p className="circ-note">{tc("desk.chooseReader")}</p> : null}
               <div className="circ-row">
                 {copy.loan ? <Btn kind="primary" onClick={() => run(() => accept(copy.barcode))} disabled={busy}>{tc("desk.accept")}</Btn> : null}
-                {copy.status === "available" ? <Btn kind="primary" onClick={issue} disabled={busy || !reader?.card}>{tc("desk.issue")}</Btn> : null}
-                <Btn onClick={() => setPrinting("label")}>{tc("copy.printLabels")}</Btn>
+                {copy.status === "available" ? <Btn kind="primary" onClick={issue} disabled={busy || !reader}>{tc(reader && !reader.card ? "desk.issueWithCard" : "desk.issue")}</Btn> : null}
+                <Btn onClick={() => { setLabels([copy]); setPrinting("label"); }}>{tc("label.title")}</Btn>
+                <Btn onClick={() => { setCopy(null); setMessage(null); bookInput.current?.focus(); }}>{tc("desk.clearBook")}</Btn>
               </div>
             </>
-          ) : <Empty>{tc("desk.noBook")}</Empty>}
+          ) : !copies ? <Empty>{tc("desk.noBook")}</Empty> : null}
+          {!copy || copies ? <Btn onClick={() => { setMessage(null); openAdding("", isTitleQuery(bookText.trim()) ? bookText.trim() : "", null); }} disabled={busy}>{tc("desk.newCopy")}</Btn> : null}
         </section>
       </div>
-      {printing === "label" && copy ? <LabelSheet copies={[copy]} onDone={() => setPrinting(null)} /> : null}
+      {printing === "label" && labels.length ? <LabelPrint copies={labels} onClose={() => setPrinting(null)} /> : null}
       {printing === "card" && reader?.card ? <PrintLayer onDone={() => setPrinting(null)}><LibraryCardDocument card={reader.card} /></PrintLayer> : null}
     </div>
   );

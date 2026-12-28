@@ -21,6 +21,16 @@ try {
   }
   assert.equal(symbols.size, 100);
 
+  const { LABEL_SIZES, A4_LABEL, labelBarcode } = await server.ssrLoadModule('/src/features/circulation/label.ts');
+  for (const size of [...LABEL_SIZES, A4_LABEL]) {
+    const bar = labelBarcode('2000000017', size.width);
+    assert.ok(bar.readable && bar.width <= size.width, `System codes must fit a ${size.width} mm label`);
+  }
+  assert.equal(labelBarcode('A-VERY-LONG-OLD-INVENTORY-CODE', 40).readable, false, 'A code too dense to scan must be reported');
+  const { default: BookLabel } = await server.ssrLoadModule('/src/components/circulation/BookLabel.tsx');
+  const label = renderToStaticMarkup(React.createElement(BookLabel, { size: LABEL_SIZES[0], copy: { id: 1, barcode: '2000000017', inventory_number: 'A-5', book: { title: 'Право <РК>', authors: [] } } }));
+  assert.ok(label.includes('Turan-Astana University') && label.includes('Право &lt;РК&gt;') && label.includes('<path') && label.includes('2000000017 · A-5'));
+
   const { circulationDict } = await server.ssrLoadModule('/src/shared/circulationI18n.ts');
   const { default: Card } = await server.ssrLoadModule('/src/components/circulation/LibraryCardDocument.tsx');
   const { errorText, noticeText, tc } = await server.ssrLoadModule('/src/features/circulation/api.ts');
@@ -33,7 +43,7 @@ try {
     assert.ok(noticeText({ kind: 'overdue', book_title: 'Cost $& {{date}}', due_date: '2026-12-01' }).body.includes('Cost $&'));
     assert.notEqual(errorText(new Error('has_overdue')), 'has_overdue');
     assert.equal(errorText(new Error('some_new_code')), 'some_new_code');
-    assert.ok(!tc('desk.scanLabel').startsWith('circ.'));
+    assert.ok(!tc('desk.readerLabel').startsWith('circ.'));
   }
-  console.log('Circulation checks passed: Code 128, card document, notices and errors in three languages.');
+  console.log('Circulation checks passed: Code 128, book labels, card document, notices and errors in three languages.');
 } finally { await server.close(); }
