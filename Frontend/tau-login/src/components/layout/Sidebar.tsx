@@ -1,4 +1,5 @@
 import LibraryBrand from "@/components/common/LibraryBrand";
+import type { SVGProps } from "react";
 import { designCopy } from "@/shared/designCopy";
 import { useSidebar } from "@/shared/SidebarContext";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -37,6 +38,7 @@ export default function Sidebar() {
     { to: "/", label: t("nav.home"), icon: HomeIcon },
     { to: "/catalog", label: t("nav.catalog"), icon: CatalogIcon },
     { to: "/shelf", label: t("nav.shelf"), icon: ShelfIcon },
+    { to: "/profile?tab=card", label: t("circ.card.tab"), icon: CardIcon },
     { to: "/favorites", label: t("nav.favorites"), icon: HeartIcon },
     { to: "/insights", label: t("insights.my.nav"), icon: InsightsIcon },
     ...(isAdmin
@@ -56,7 +58,8 @@ export default function Sidebar() {
       <MobileDashboardHeader />
       <div className="sidebar-label">{designCopy().workspace}</div>
       <nav aria-label={designCopy().navigation}><ul>{items.map((it) => {
-        const active = it.to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(it.to);
+        const onCard = loc.pathname === "/profile" && loc.search.includes("tab=card");
+        const active = it.to === "/" ? loc.pathname === "/" : it.to === "/profile?tab=card" ? onCard : loc.pathname.startsWith(it.to) && !(onCard && it.to === "/profile");
         return <li key={it.to}><Link to={it.to} onClick={close} aria-current={active ? 'page' : undefined} className={`sidebar-link ${active ? 'is-active' : ''}`}><it.icon className="sidebar-icon"/><span>{it.label}</span>{active && <span className="sidebar-active-dot"/>}</Link></li>;
       })}</ul></nav>
       <div className="sidebar-bottom"><Link to="/public" onClick={close}>{designCopy().back}</Link><button className="sidebar-logout" onClick={() => { logout(); close(); navigate("/auth/login"); }}>{designCopy().logout}</button><small>{designCopy().university}</small></div>
@@ -121,6 +124,15 @@ function CatalogIcon({ className = "", ...props }: any) {
       <path d="M20 5a2 2 0 0 0-2-2h-6v16h6a2 2 0 0 0 2-2V5z" />
       <path d="M8 6h2" />
       <path d="M16 6h-2" />
+    </svg>
+  );
+}
+
+function CardIcon({ className = "", ...props }: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M7 9h6M7 15v-2M10 15v-2M13 15v-2M17 15v-2" />
     </svg>
   );
 }

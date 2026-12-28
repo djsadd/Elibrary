@@ -2974,3 +2974,9 @@ import { insightsDict } from "./insightsI18n";
 dict.en.insights = insightsDict.en;
 dict.ru.insights = insightsDict.ru;
 dict.kk.insights = insightsDict.kk;
+
+// Circulation (library card, desk, copies, loans)
+import { circulationDict } from "./circulationI18n";
+dict.en.circ = circulationDict.en;
+dict.ru.circ = circulationDict.ru;
+dict.kk.circ = circulationDict.kk;

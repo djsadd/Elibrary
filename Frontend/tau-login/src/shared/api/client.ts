@@ -1,5 +1,5 @@
 // src/shared/api/client.ts
-const BASE: string = resolveApiBase(import.meta.env.VITE_API_URL as string | undefined);
+export const BASE: string = resolveApiBase(import.meta.env.VITE_API_URL as string | undefined);
 
 function resolveApiBase(raw?: string): string {
   if (!raw) return "";

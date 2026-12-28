@@ -169,6 +169,17 @@ const router = createBrowserRouter([{ element: <PageMotion />, errorElement: <Ro
             { path: "playlists", lazy: loadPage(() => import("../pages/admin/sections/PlaylistsListPage"), "Admin Playlists - TAU") },
             { path: "playlists/new", lazy: loadPage(() => import("../pages/admin/CreatePlaylistPage"), "Add Playlist - TAU") },
             { path: "playlists/:id/edit", lazy: loadPage(() => import("../pages/admin/EditPlaylistPage"), "Edit Playlist - TAU") },
+            {
+              path: "circulation",
+              lazy: loadPage(() => import("../pages/admin/circulation/CirculationLayout"), "Circulation - TAU"),
+              children: [
+                { index: true, lazy: loadPage(() => import("../pages/admin/circulation/DeskPage"), "Circulation desk - TAU") },
+                { path: "loans", lazy: loadPage(() => import("../pages/admin/circulation/LoansPage"), "Loans - TAU") },
+                { path: "copies", lazy: loadPage(() => import("../pages/admin/circulation/CopiesPage"), "Book copies - TAU") },
+                { path: "stats", lazy: loadPage(() => import("../pages/admin/circulation/StatsPage"), "Circulation analytics - TAU") },
+                { path: "rules", lazy: loadPage(() => import("../pages/admin/circulation/RulesPage"), "Lending rules - TAU") },
+              ],
+            },
             { path: "users", lazy: loadPage(() => import("../pages/admin/sections/UsersPage"), "Admin Users - TAU") },
             { path: "users/:id", lazy: loadPage(() => import("../pages/admin/sections/UserDetailPage"), "User Details - TAU") },
             { path: "authors", lazy: loadPage(() => import("../pages/admin/sections/AuthorsPage"), "Admin Authors - TAU") },

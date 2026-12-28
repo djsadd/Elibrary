@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Availability from "@/components/circulation/Availability";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import DashboardHeader from "@/components/layout/DashboardHeader";
 import { getLang, t } from "@/shared/i18n";
@@ -589,6 +590,7 @@ export default function CatalogDetailPage() {
                 </div>
               </div>
 
+              <Availability bookId={book.id} />
               {externalHost ? (
                 <div className="bd-badge">
                   <i aria-hidden="true" />

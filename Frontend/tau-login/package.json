@@ -11,6 +11,7 @@
     "check:motion": "node scripts/check-motion.mjs",
     "check:navigation": "node scripts/check-navigation.mjs",
     "check:reader-help": "node scripts/check-reader-help.mjs",
+    "check:circulation": "node scripts/check-circulation.mjs",
     "check:bundle": "node scripts/check-bundle.mjs"
   },
   "dependencies": {

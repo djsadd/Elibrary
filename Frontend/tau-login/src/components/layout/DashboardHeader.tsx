@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { t } from "@/shared/i18n";
 import { api } from "@/shared/api/client";
+import LoanNoticeList from "@/components/circulation/LoanNoticeList";
+import { useLoanNotices } from "@/features/circulation/useLoanNotices";
 import { suggestBooks, type SuggestItem } from "@/shared/api/search";
 import { namesFrom } from "@/shared/ui/text";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
@@ -148,6 +150,9 @@ export default function DashboardHeader() {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // Library loans keep their own notices: read state is stored on the server.
+  const loans = useLoanNotices();
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -447,7 +452,7 @@ export default function DashboardHeader() {
                   <path d="M18 8a6 6 0 10-12 0v3c0 .7-.3 1.3-1 2l-1 1h16l-1-1c-.7-.7-1-1.3-1-2V8" strokeLinecap="round" strokeLinejoin="round" />
                   <path d="M10 21h4" strokeLinecap="round" />
                 </svg>
-                {notifs.some(n=>!n.read) && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-500" />}
+                {(notifs.some(n=>!n.read) || loans.unread) && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-500" />}
               </span>
               <span className="hidden md:inline text-xs text-slate-600">{notifLabel}</span>
             </button>
@@ -457,11 +462,12 @@ export default function DashboardHeader() {
               <div className="flex items-center justify-between px-3 py-2 border-b">
                 <div className="text-sm font-medium">{notifTitle}</div>
                 <div className="flex items-center gap-2 text-xs">
-                  <button className="px-2 py-1 rounded border" onClick={()=>setNotifs(ns=>ns.map(n=>({...n, read:true })))}>{notifMarkAllRead}</button>
-                  <button className="px-2 py-1 rounded border" onClick={()=>setNotifs([])}>{notifClear}</button>
+                  <button className="px-2 py-1 rounded border" onClick={()=>{ setNotifs(ns=>ns.map(n=>({...n, read:true }))); loans.read(); }}>{notifMarkAllRead}</button>
+                  <button className="px-2 py-1 rounded border" onClick={()=>{ setNotifs([]); loans.clear(); }}>{notifClear}</button>
                 </div>
               </div>
-              {notifs.length === 0 ? (
+              <LoanNoticeList items={loans.items} onRead={loans.read} onOpen={() => setNotifOpen(false)} />
+              {notifs.length === 0 ? (loans.items.length ? null :
                 <div className="p-4 text-sm text-slate-500">{notifEmpty}</div>
               ) : notifs.map(n => (
                 <button key={n.id} onClick={()=>setNotifs(ns=>ns.map(x=>x.id===n.id?{...x,read:true}:x))} className={`w-full text-left px-3 py-2 flex items-start gap-3 hover:bg-slate-50 ${n.read? 'opacity-75':''}`}>

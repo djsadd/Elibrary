@@ -1,6 +1,7 @@
 import LibraryBrand from "@/components/common/LibraryBrand";
 import { Link, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
+import MobileLoanBell from "@/components/circulation/MobileLoanBell";
 import Footer from "./Footer";
 import Sidebar from "./Sidebar";
 import { SidebarProvider, useSidebar } from "../../shared/SidebarContext";
@@ -107,7 +108,8 @@ function LayoutInner() {
                 </svg>
               </button>
               <Link to="/public" className="mobile-app-brand"><LibraryBrand/></Link>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center">
+                <MobileLoanBell />
                 <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="p-3 rounded-md hover:bg-slate-100">
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 21l-4.35-4.35"/><circle cx="10" cy="10" r="6"/></svg>
                 </button>

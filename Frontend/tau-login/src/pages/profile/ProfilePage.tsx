@@ -1,9 +1,10 @@
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import DashboardHeader from "@/components/layout/DashboardHeader";
 import { api } from "@/shared/api/client";
 import { t } from "@/shared/i18n";
+import LibraryCardPanel from "@/components/circulation/LibraryCardPanel";
 import { MyInsightsContent } from "@/pages/insights/MyInsightsPage";
 
 type AuthProfile = {
@@ -90,8 +91,13 @@ function clampInt(n: unknown, fallback = 0): number {
 }
 
 export default function ProfilePage() {
-  type TabKey = "account" | "library" | "notes" | "analytics" | "security" | "notifications" | "interface";
+  type TabKey = "account" | "card" | "library" | "notes" | "analytics" | "security" | "notifications" | "interface";
   const [tab, setTab] = useState<TabKey>("account");
+  const [params] = useSearchParams();
+  const wanted = params.get("tab");
+  useEffect(() => {
+    if (wanted === "card") setTab("card");
+  }, [wanted]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -260,6 +266,7 @@ export default function ProfilePage() {
           <div className="px-4 md:px-6 pt-4 border-b flex items-center gap-6 text-sm overflow-x-auto">
             {([
               ["account", t("profile.tabs.account")],
+              ["card", t("circ.card.tab")],
               ["library", t("profile.tabs.library")],
               ["notes", t("profile.tabs.notes")],
               ["analytics", t("profile.tabs.analytics")],
@@ -367,15 +374,15 @@ export default function ProfilePage() {
                     </div>
                     <div>
                       <label className="block text-sm text-slate-600 mb-1">{t("profile.account.institution")}</label>
-                      <input value={edit.institution} onChange={(e) => setEdit({ ...edit, institution: e.target.value })} className="w-full border rounded-md px-3 py-2" />
+                      <input value={edit.institution} readOnly className="w-full border rounded-md px-3 py-2 bg-slate-50 text-slate-600" />
                     </div>
                     <div>
                       <label className="block text-sm text-slate-600 mb-1">{t("profile.account.faculty")}</label>
-                      <input value={edit.faculty} onChange={(e) => setEdit({ ...edit, faculty: e.target.value })} className="w-full border rounded-md px-3 py-2" />
+                      <input value={edit.faculty} readOnly className="w-full border rounded-md px-3 py-2 bg-slate-50 text-slate-600" />
                     </div>
                     <div>
                       <label className="block text-sm text-slate-600 mb-1">{t("profile.account.group")}</label>
-                      <input value={edit.group_name} onChange={(e) => setEdit({ ...edit, group_name: e.target.value })} className="w-full border rounded-md px-3 py-2" />
+                      <input value={edit.group_name} readOnly className="w-full border rounded-md px-3 py-2 bg-slate-50 text-slate-600" />
                     </div>
                     <div>
                       <label className="block text-sm text-slate-600 mb-1">{t("profile.account.subscription")}</label>
@@ -417,9 +424,6 @@ export default function ProfilePage() {
                               last_name: edit.last_name || undefined,
                               phone: edit.phone || undefined,
                               avatar_url: edit.avatar_url || undefined,
-                              institution: edit.institution || undefined,
-                              faculty: edit.faculty || undefined,
-                              group_name: edit.group_name || undefined,
                             }),
                           });
                         } catch (e: unknown) {
@@ -452,6 +456,8 @@ export default function ProfilePage() {
                 </div>
               </div>
             )}
+
+            {tab === "card" && <LibraryCardPanel />}
 
             {tab === "library" && (
               <div className="space-y-4">

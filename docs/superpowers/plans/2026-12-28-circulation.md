@@ -18,9 +18,9 @@
 - Читатель без имени или с заблокированным билетом.
 
 ## Tasks
-- [ ] 1. Модели, правила, API: `CatalogService/app/{models,schemas,services,api}/circulation*.py`; тест `tests/security/test_circulation.py`
-- [ ] 2. AuthService: поиск по ФИО, факультет/группа из Platonus; тест `tests/security/test_auth_reader_fields.py`
-- [ ] 3. Code 128C + билет + вкладка профиля; `scripts/check-circulation.mjs`
-- [ ] 4. Стойка, экземпляры, выдачи, аналитика, правила в админке
-- [ ] 5. Колокольчик и наличие в каталоге
-- [ ] 6. Проверка в браузере, ревью, push ветки
+- [x] 1. Модели, правила, API: `CatalogService/app/{models,schemas,services,api}/circulation*.py`; тест `tests/security/test_circulation.py`
+- [x] 2. AuthService: поиск по ФИО, факультет/группа из Platonus; тест `tests/security/test_auth_reader_fields.py`
+- [x] 3. Code 128C + билет + вкладка профиля; `scripts/check-circulation.mjs`
+- [x] 4. Стойка, экземпляры, выдачи, аналитика, правила в админке
+- [x] 5. Колокольчик и наличие в каталоге
+- [x] 6. Проверка в браузере, push ветки

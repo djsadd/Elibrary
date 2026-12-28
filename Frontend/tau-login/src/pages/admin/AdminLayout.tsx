@@ -7,6 +7,7 @@ import { useAuth } from "@/shared/auth/AuthContext";
 
 const nav = [
   { to: "/admin", label: () => t("admin.nav.overview"), end: true },
+  { to: "/admin/circulation", label: () => t("circ.nav") },
   { to: "/admin/articles/quick", label: () => "Quick Article" },
   { to: "/admin/books", label: () => t("admin.nav.books") },
   { to: "/admin/books/new", label: () => t("admin.nav.addBook") },
