@@ -9,7 +9,7 @@ import requests
 from app.core.config import settings
 
 
-_DEFAULT_BASE = "https://platonus.tau-edu.kz"
+_DEFAULT_BASE = "https://tau.c-platonus.kz"
 
 
 def _base() -> str:

@@ -10,7 +10,7 @@ def auth(username: str, password: str) -> Dict[str, Any]:
     page = browser.new_page()
     page.set_default_timeout(60000)
 
-    page.goto("https://platonus.tau-edu.kz/mail?type=1", wait_until="domcontentloaded")
+    page.goto("https://tau.c-platonus.kz/mail?type=1", wait_until="domcontentloaded")
 
     try:
       page.wait_for_selector("#login_input", state="visible")
@@ -25,7 +25,7 @@ def auth(username: str, password: str) -> Dict[str, Any]:
     page.click("#Submit1")
     page.wait_for_load_state("networkidle")
 
-    cookies = page.context.cookies("https://platonus.tau-edu.kz")
+    cookies = page.context.cookies("https://tau.c-platonus.kz")
     cookie_map = {cookie["name"]: cookie["value"] for cookie in cookies}
     cookie_header = "; ".join(
       f"{cookie['name']}={cookie['value']}" for cookie in cookies
@@ -51,7 +51,7 @@ def auth(username: str, password: str) -> Dict[str, Any]:
       "accept-language": "kz",
     }
     person_id_response = page.request.get(
-      "https://platonus.tau-edu.kz/rest/api/person/personID",
+      "https://tau.c-platonus.kz/rest/api/person/personID",
       headers=headers,
     )
     try:
@@ -62,7 +62,7 @@ def auth(username: str, password: str) -> Dict[str, Any]:
     person_id = person_data.get("personID")
     if not person_id:
       person_id_retry = page.request.get(
-        "https://platonus.tau-edu.kz/rest/api/person/personID",
+        "https://tau.c-platonus.kz/rest/api/person/personID",
         headers=headers,
       )
       try:
@@ -72,7 +72,7 @@ def auth(username: str, password: str) -> Dict[str, Any]:
         raise RuntimeError("personID retry response is not JSON")
       person_id = person_data_retry.get("personID")
     roles_response = page.request.get(
-      "https://platonus.tau-edu.kz/rest/api/person/roles",
+      "https://tau.c-platonus.kz/rest/api/person/roles",
       headers=headers,
     )
     try:
@@ -87,7 +87,7 @@ def auth(username: str, password: str) -> Dict[str, Any]:
     ]
     if "студент" in role_names:
       student_info_response = page.request.get(
-        f"https://platonus.tau-edu.kz/rest/student/studentInfo/{person_id}/ru",
+        f"https://tau.c-platonus.kz/rest/student/studentInfo/{person_id}/ru",
         headers=headers,
       )
       try:
@@ -99,7 +99,7 @@ def auth(username: str, password: str) -> Dict[str, Any]:
       return {"role": "студент", "info": student_info}
     if "преподаватель" in role_names or "библиотека" in role_names:
       employee_info_response = page.request.get(
-        f"https://platonus.tau-edu.kz/rest/employee/employeeInfo/{person_id}/3/ru?dn=1",
+        f"https://tau.c-platonus.kz/rest/employee/employeeInfo/{person_id}/3/ru?dn=1",
         headers=headers,
       )
       try:

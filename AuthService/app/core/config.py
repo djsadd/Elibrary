@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     REFRESH_EXPIRES_DAYS: int = 30
     # Platonus REST API (external)
     # Used for /auth/platonus login flow
-    PLATONUS_AUTH_URL: str = "https://platonus.tau-edu.kz/rest/api/login"
+    PLATONUS_AUTH_URL: str = "https://tau.c-platonus.kz/rest/api/login"
 
     # Auth abuse protection (rate limits / lockouts / step-up)
     AUTH_TRUST_PROXY_HEADERS: bool = False

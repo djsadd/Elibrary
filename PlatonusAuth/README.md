@@ -2,7 +2,7 @@
 
 ## 1. Назначение сервиса
 
-`PlatonusAuth` это технический адаптер между нашей системой и `https://platonus.tau-edu.kz`.
+`PlatonusAuth` это технический адаптер между нашей системой и `https://tau.c-platonus.kz`.
 
 Сервис не использует официальный OAuth/OpenID flow. Вместо этого он:
 
@@ -106,7 +106,7 @@ curl -X POST "http://localhost:8013/auth_platonus" \
 Код вызывает:
 
 ```python
-cookies = page.context.cookies("https://platonus.tau-edu.kz")
+cookies = page.context.cookies("https://tau.c-platonus.kz")
 ```
 
 Далее cookies собираются в заголовок:
@@ -189,7 +189,7 @@ user-agent: <browser_user_agent>
 ### Шаг 1. Открытие страницы входа
 
 ```text
-GET https://platonus.tau-edu.kz/mail?type=1
+GET https://tau.c-platonus.kz/mail?type=1
 ```
 
 Ожидаются DOM-элементы:
@@ -225,7 +225,7 @@ page.wait_for_load_state("networkidle")
 Запрос:
 
 ```http
-GET https://platonus.tau-edu.kz/rest/api/person/personID
+GET https://tau.c-platonus.kz/rest/api/person/personID
 ```
 
 Ожидаемый тип ответа:
@@ -246,7 +246,7 @@ GET https://platonus.tau-edu.kz/rest/api/person/personID
 Запрос:
 
 ```http
-GET https://platonus.tau-edu.kz/rest/api/person/roles
+GET https://tau.c-platonus.kz/rest/api/person/roles
 ```
 
 Ожидаемый тип ответа:
@@ -268,7 +268,7 @@ GET https://platonus.tau-edu.kz/rest/api/person/roles
 Запрос:
 
 ```http
-GET https://platonus.tau-edu.kz/rest/student/studentInfo/{person_id}/ru
+GET https://tau.c-platonus.kz/rest/student/studentInfo/{person_id}/ru
 ```
 
 Возвращается:
@@ -285,7 +285,7 @@ GET https://platonus.tau-edu.kz/rest/student/studentInfo/{person_id}/ru
 Запрос:
 
 ```http
-GET https://platonus.tau-edu.kz/rest/employee/employeeInfo/{person_id}/3/ru?dn=1
+GET https://tau.c-platonus.kz/rest/employee/employeeInfo/{person_id}/3/ru?dn=1
 ```
 
 Возвращается:
