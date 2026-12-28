@@ -1,13 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "@/shared/api/client";
 import { circulation, errorText, tc, type BookInfo, type Copy } from "@/features/circulation/api";
-import { Btn, Field, Message } from "./ui";
+import { Btn, Field, Message, Modal } from "./ui";
 
 type FoundBook = { id: number; title: string; year?: string | null; authors?: { name: string }[] };
 
-/** Link a barcode to a catalogue book (or a new one). With no barcode the system creates it. */
-export default function CopyForm({ code = "", title = "", book: initialBook = null, onSaved, onCancel }: {
-  code?: string; title?: string; book?: BookInfo | null; onSaved: (copies: Copy[]) => void; onCancel: () => void;
+/** Modal form: link a barcode to a catalogue book (or a new one). With no barcode the system creates it. */
+export default function CopyForm({ code = "", title = "", note, book: initialBook = null, onSaved, onCancel }: {
+  code?: string; title?: string; note?: string; book?: BookInfo | null; onSaved: (copies: Copy[]) => void; onCancel: () => void;
 }) {
   const [mode, setMode] = useState<"catalog" | "new">("catalog");
   const [book, setBook] = useState<{ id: number; title: string } | null>(initialBook);
@@ -54,37 +54,40 @@ export default function CopyForm({ code = "", title = "", book: initialBook = nu
   };
 
   return (
-    <form className="circ-panel circ-form" onSubmit={submit}>
-      <div className="circ-switch" role="group">
-        {(["catalog", "new"] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{tc(m === "new" ? "copy.newBook" : "copy.bookFromCatalog")}</button>)}
-      </div>
-      {mode === "new" ? (
+    <Modal wide title={tc("copy.add")} onClose={onCancel}>
+      <form className="circ-form" onSubmit={submit}>
+        {note ? <Message message={{ tone: "info", text: note }} /> : null}
+        <div className="circ-switch" role="group">
+          {(["catalog", "new"] as const).map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{tc(m === "new" ? "copy.newBook" : "copy.bookFromCatalog")}</button>)}
+        </div>
+        {mode === "new" ? (
+          <div className="circ-grid">
+            <Field label={tc("copy.bookTitle")} required maxLength={512} autoFocus {...bind("title")} />
+            <Field label={tc("copy.authors")} maxLength={500} {...bind("authors")} />
+            <Field label={tc("copy.year")} maxLength={10} inputMode="numeric" {...bind("year")} />
+            <Field label={tc("copy.isbn")} maxLength={32} {...bind("isbn")} />
+          </div>
+        ) : book ? (
+          <div className="circ-picked"><strong>{book.title}</strong><Btn onClick={() => setBook(null)}>{tc("common.cancel")}</Btn></div>
+        ) : (
+          <div>
+            <Field label={tc("copy.findBook")} type="search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+            {found ? (found.length ? (
+              <ul className="circ-results">{found.map((b) => (
+                <li key={b.id}><button type="button" onClick={() => setBook(b)}><strong>{b.title}</strong><span>{[b.authors?.map((a) => a.name).join(", "), b.year].filter(Boolean).join(" · ")}</span></button></li>
+              ))}</ul>
+            ) : <p className="circ-empty">{tc("copy.noBooks")}</p>) : null}
+          </div>
+        )}
         <div className="circ-grid">
-          <Field label={tc("copy.bookTitle")} required maxLength={512} autoFocus {...bind("title")} />
-          <Field label={tc("copy.authors")} maxLength={500} {...bind("authors")} />
-          <Field label={tc("copy.year")} maxLength={10} inputMode="numeric" {...bind("year")} />
-          <Field label={tc("copy.isbn")} maxLength={32} {...bind("isbn")} />
+          <Field label={tc("copy.barcode")} placeholder={tc("copy.barcodeAuto")} maxLength={64} {...bind("barcode")} />
+          <Field label={tc("copy.inventory")} maxLength={64} {...bind("inventory")} />
+          <Field label={tc("copy.location")} maxLength={255} {...bind("location")} />
+          {single ? null : <Field label={tc("copy.count")} type="number" min={1} max={100} {...bind("count")} />}
         </div>
-      ) : book ? (
-        <div className="circ-picked"><strong>{book.title}</strong><Btn onClick={() => setBook(null)}>{tc("common.cancel")}</Btn></div>
-      ) : (
-        <div>
-          <Field label={tc("copy.findBook")} type="search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
-          {found ? (found.length ? (
-            <ul className="circ-results">{found.map((b) => (
-              <li key={b.id}><button type="button" onClick={() => setBook(b)}><strong>{b.title}</strong><span>{[b.authors?.map((a) => a.name).join(", "), b.year].filter(Boolean).join(" · ")}</span></button></li>
-            ))}</ul>
-          ) : <p className="circ-empty">{tc("copy.noBooks")}</p>) : null}
-        </div>
-      )}
-      <div className="circ-grid">
-        <Field label={tc("copy.barcode")} placeholder={tc("copy.barcodeAuto")} maxLength={64} {...bind("barcode")} />
-        <Field label={tc("copy.inventory")} maxLength={64} {...bind("inventory")} />
-        <Field label={tc("copy.location")} maxLength={255} {...bind("location")} />
-        {single ? null : <Field label={tc("copy.count")} type="number" min={1} max={100} {...bind("count")} />}
-      </div>
-      <Message message={error ? { tone: "error", text: error } : null} />
-      <div className="circ-row"><Btn type="submit" kind="primary" disabled={!ready || busy}>{tc("copy.create")}</Btn><Btn onClick={onCancel}>{tc("common.cancel")}</Btn></div>
-    </form>
+        <Message message={error ? { tone: "error", text: error } : null} />
+        <div className="circ-row"><Btn type="submit" kind="primary" disabled={!ready || busy}>{tc("copy.create")}</Btn><Btn onClick={onCancel}>{tc("common.cancel")}</Btn></div>
+      </form>
+    </Modal>
   );
 }

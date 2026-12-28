@@ -44,7 +44,7 @@ export default function DeskPage() {
   const [message, setMessage] = useState<MessageData | null>(null);
   const [reader, setReader] = useState<ReaderDetails | null>(null);
   const [copy, setCopy] = useState<Copy | null>(null);
-  const [adding, setAdding] = useState<{ code: string; title: string; book: BookInfo | null } | null>(null);
+  const [adding, setAdding] = useState<{ code: string; title: string; book: BookInfo | null; note?: string } | null>(null);
   const [printing, setPrinting] = useState<"card" | "label" | null>(null);
   const [labels, setLabels] = useState<Copy[]>([]);
   const fail = (e: unknown) => setMessage({ tone: "error", text: errorText(e) });
@@ -80,7 +80,7 @@ export default function DeskPage() {
     return { tone: "ok", text: loan.days_overdue ? `${done} ${tc("desk.returnedLate", { n: loan.days_overdue })}` : done };
   };
 
-  const openAdding = (code: string, title: string, book: BookInfo | null) => { setCopy(null); setBookText(""); setAdding({ code, title, book }); };
+  const openAdding = (code: string, title: string, book: BookInfo | null, note?: string) => { setCopy(null); setBookText(""); setAdding({ code, title, book, note }); };
 
   // Either field accepts any scan, so a librarian never has to aim: a card opens the reader, a book opens the book.
   const submit = (e: FormEvent, step: "reader" | "book") => {
@@ -104,18 +104,17 @@ export default function DeskPage() {
       }
       if (scan.type === "isbn") {
         clear();
-        openAdding("", "", scan.book);
-        return { tone: "info", text: tc("desk.isbn") };
+        openAdding("", "", scan.book, tc("desk.isbn"));
+        return;
       }
       if (step === "reader") { clear(); return { tone: "info", text: tc("desk.cardUnknown", { code: scan.code }) }; }
       if (isTitleQuery(value)) {
         const items = await findCopies(value);
         if (items.length === 1) { clear(); setCopy(items[0]); return; }
         if (items.length) return;
-        if (!/\d/.test(value)) { openAdding("", value, null); return { tone: "info", text: tc("desk.bookUnknown", { title: value }) }; }
+        if (!/\d/.test(value)) { openAdding("", value, null, tc("desk.bookUnknown", { title: value })); return; }
       }
-      openAdding(scan.code, "", null);
-      return { tone: "info", text: tc("desk.unknown", { code: scan.code }) };
+      openAdding(scan.code, "", null, tc("desk.unknown", { code: scan.code }));
     });
   };
 
@@ -148,7 +147,7 @@ export default function DeskPage() {
       <Message message={message} />
 
       {adding ? (
-        <CopyForm key={`${adding.code}:${adding.title}:${adding.book?.id ?? ""}`} code={adding.code} title={adding.title} book={adding.book} onCancel={() => { setAdding(null); setMessage(null); }}
+        <CopyForm key={`${adding.code}:${adding.title}:${adding.book?.id ?? ""}`} code={adding.code} title={adding.title} note={adding.note} book={adding.book} onCancel={() => { setAdding(null); setMessage(null); }}
           onSaved={(saved) => { setAdding(null); setCopy(saved[0]); setMessage({ tone: "ok", text: tc("copy.created", { n: saved.length }) }); if (needsLabel(saved[0])) { setLabels(saved); setPrinting("label"); } }} />
       ) : null}
 

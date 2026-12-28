@@ -1,19 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { tc, type Copy } from "@/features/circulation/api";
 import { A4_LABEL, LABEL_SIZES, labelBarcode, loadLabelSettings, saveLabelSettings, validSize } from "@/features/circulation/label";
 import BookLabel from "./BookLabel";
 import PrintLayer from "./PrintLayer";
-import { Btn, Field, Message } from "./ui";
+import { Btn, Field, Message, Modal } from "./ui";
 
 const sizeKey = (s: { width: number; height: number }) => `${s.width}x${s.height}`;
 
 /** Choose the label size, see the label, print: a roll gets one label per page, A4 gets a sheet to cut. */
 export default function LabelPrint({ copies, onClose }: { copies: Copy[]; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [settings, setSettings] = useState(loadLabelSettings);
   const [custom, setCustom] = useState(() => !LABEL_SIZES.some((s) => sizeKey(s) === sizeKey(settings)));
   const [printing, setPrinting] = useState(false);
-  useEffect(() => { dialog.current?.showModal(); }, []);
 
   const a4 = settings.paper === "a4";
   const size = a4 ? A4_LABEL : settings;
@@ -29,8 +27,7 @@ export default function LabelPrint({ copies, onClose }: { copies: Copy[]; onClos
   });
 
   return (
-    <dialog ref={dialog} className="circ circ-dialog" aria-labelledby="label-print-title" onClose={onClose}>
-      <h2 id="label-print-title">{tc("label.title")} <small>{copies.length}</small></h2>
+    <Modal title={<>{tc("label.title")} <small>{copies.length}</small></>} onClose={onClose}>
       <label className="circ-field"><span>{tc("label.size")}</span>
         <select value={a4 ? "a4" : custom ? "custom" : sizeKey(settings)} onChange={(e) => choose(e.target.value)}>
           {LABEL_SIZES.map((s) => <option key={sizeKey(s)} value={sizeKey(s)}>{tc("label.mm", { w: s.width, h: s.height })}</option>)}
@@ -44,7 +41,7 @@ export default function LabelPrint({ copies, onClose }: { copies: Copy[]; onClos
       <p className="circ-note">{tc(a4 ? "label.hintA4" : "label.hintRoll")}</p>
       <div className="circ-row">
         <Btn kind="primary" disabled={!valid || printing} onClick={() => { saveLabelSettings(settings); setPrinting(true); }}>{tc("common.print")}</Btn>
-        <Btn onClick={() => dialog.current?.close()}>{tc("common.close")}</Btn>
+        <Btn onClick={onClose}>{tc("common.close")}</Btn>
       </div>
       {printing ? (
         <PrintLayer onDone={() => setPrinting(false)}>
@@ -52,6 +49,6 @@ export default function LabelPrint({ copies, onClose }: { copies: Copy[]; onClos
           <div className={a4 ? "label-sheet" : "label-roll"}>{copies.map((copy) => <BookLabel key={copy.id} copy={copy} size={size} />)}</div>
         </PrintLayer>
       ) : null}
-    </dialog>
+    </Modal>
   );
 }
