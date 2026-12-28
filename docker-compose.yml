@@ -109,6 +109,7 @@ services:
       - CatalogService/.env.prod
     environment:
       - CATALOG_MAX_RAW_MB=200
+      - KABIS_URL=${KABIS_URL:-http://192.168.115.165}
     volumes:
       - filestorage_data:/app/storage
       # Папка для массового импорта книг (python -m app.cli.import_books).

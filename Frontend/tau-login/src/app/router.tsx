@@ -189,6 +189,7 @@ const router = createBrowserRouter([{ element: <PageMotion />, errorElement: <Ro
             { path: "playlists", lazy: loadPage(() => import("../pages/admin/sections/PlaylistsListPage"), "Admin Playlists - TAU") },
             { path: "playlists/new", lazy: loadPage(() => import("../pages/admin/CreatePlaylistPage"), "Add Playlist - TAU") },
             { path: "playlists/:id/edit", lazy: loadPage(() => import("../pages/admin/EditPlaylistPage"), "Edit Playlist - TAU") },
+            { path: "kabis", lazy: loadPage(() => import("../pages/admin/kabis/KabisPage"), "KABIS - TAU") },
             { path: "circulation/*", element: <OldCirculationRedirect /> },
             { path: "users", lazy: loadPage(() => import("../pages/admin/sections/UsersPage"), "Admin Users - TAU") },
             { path: "users/:id", lazy: loadPage(() => import("../pages/admin/sections/UserDetailPage"), "User Details - TAU") },

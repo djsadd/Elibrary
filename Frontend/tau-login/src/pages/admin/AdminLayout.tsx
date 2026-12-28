@@ -11,6 +11,7 @@ const nav = [
   { to: "/admin/books", label: () => t("admin.nav.books") },
   { to: "/admin/books/new", label: () => t("admin.nav.addBook") },
   { to: "/admin/books/import", label: () => t("bookImport.nav") },
+  { to: "/admin/kabis", label: () => t("kabis.nav") },
   { to: "/admin/playlists", label: () => t("admin.nav.playlists") },
   { to: "/admin/playlists/new", label: () => t("admin.nav.addPlaylist") },
   { to: "/admin/authors", label: () => t("admin.nav.authors") },

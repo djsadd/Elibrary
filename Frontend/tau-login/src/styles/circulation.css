@@ -70,6 +70,16 @@
 .circ-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(max(130px,30%),1fr)); gap:12px; }
 .circ-charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:16px; }
 
+/* KABIS catalogue */
+.circ select.kabis-lang { width:auto; }
+.circ-table td.kabis-title { min-width:240px; overflow-wrap:anywhere; }
+.kabis-title button { text-align:left; font-weight:550; }
+.kabis-title button:hover { color:var(--tau-red); text-decoration:underline; }
+.kabis-details > div { display:grid; grid-template-columns:minmax(0,150px) minmax(0,1fr); gap:12px; padding:8px 0; border-top:1px solid var(--tau-line); }
+.kabis-details dt { color:var(--tau-muted); font-size:13px; }
+.kabis-details dd { margin:0; overflow-wrap:anywhere; }
+@media (max-width:560px) { .kabis-details > div { grid-template-columns:minmax(0,1fr); gap:2px; } }
+
 /* Reader's page */
 .circ-intro { max-width:560px; }
 .circ-intro .circ-btn { min-height:46px; padding-inline:22px; }

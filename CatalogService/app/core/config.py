@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     SEARCH_SERVICE_URL: str = "http://search:8004"
     SEARCH_ADMIN_TOKEN: str = ""
 
+    # КАБИС.Web в локальной сети, например http://192.168.115.165; пусто — интеграция выключена
+    KABIS_URL: str = ""
+
     # CORS (через запятую)
     CORS_ALLOW_ORIGINS: str = ""
 

@@ -2980,3 +2980,9 @@ import { circulationDict } from "./circulationI18n";
 dict.en.circ = circulationDict.en;
 dict.ru.circ = circulationDict.ru;
 dict.kk.circ = circulationDict.kk;
+
+// KABIS catalogue (staff)
+import { kabisDict } from "./kabisI18n";
+dict.en.kabis = kabisDict.en;
+dict.ru.kabis = kabisDict.ru;
+dict.kk.kabis = kabisDict.kk;
