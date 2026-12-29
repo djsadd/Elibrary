@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Availability from "@/components/circulation/Availability";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import DashboardHeader from "@/components/layout/DashboardHeader";
 import { getLang, t } from "@/shared/i18n";
 import { api } from "@/shared/api/client";
-import { getBookRecommendationExplanation, type StudentProfile } from "@/shared/api/search";
 import placeholder from "@/assets/images/book-placeholder.svg";
-import { displayNamesFrom, namesFrom } from "@/shared/ui/text";
+import { displayNamesFrom } from "@/shared/ui/text";
 
 type Book = {
   id: number | string;
@@ -27,11 +26,6 @@ type Book = {
 
 type Review = { id: string; rating: number; text: string; author?: string; created_at: string };
 
-type AuthProfile = StudentProfile & {
-  id: number;
-  email?: string | null;
-};
-
 const COPY = {
   ru: {
     back: "Каталог", by: "Автор", loading: "Загрузка…", failed: "Не удалось загрузить книгу",
@@ -45,9 +39,6 @@ const COPY = {
     selectRating: "Выберите оценку", writeShort: "Напишите короткий отзыв",
     listsEmpty: "Книга пока не добавлена ни в один список.", relatedEmpty: "Похожие книги не найдены.",
     linkCopied: "Ссылка скопирована", you: "Вы",
-    aiMatch: "Почему эта книга подходит именно вам", aiQuery: "По вашему запросу:",
-    aiLoading: "Подбираем персональное объяснение…", aiNone: "Объяснение пока недоступно.",
-    aiDown: "AI временно недоступен:",
   },
   kk: {
     back: "Каталог", by: "Автор", loading: "Жүктелуде…", failed: "Кітапты жүктеу мүмкін болмады",
@@ -61,9 +52,6 @@ const COPY = {
     selectRating: "Бағаны таңдаңыз", writeShort: "Қысқа пікір жазыңыз",
     listsEmpty: "Кітап әлі ешбір тізімге қосылмаған.", relatedEmpty: "Ұқсас кітаптар табылмады.",
     linkCopied: "Сілтеме көшірілді", you: "Сіз",
-    aiMatch: "Бұл кітап сізге неге сәйкес келеді", aiQuery: "Сіздің сұрауыңыз бойынша:",
-    aiLoading: "Жеке түсініктеме дайындалуда…", aiNone: "Түсініктеме әзірге қолжетімсіз.",
-    aiDown: "AI уақытша қолжетімсіз:",
   },
   en: {
     back: "Catalog", by: "By", loading: "Loading…", failed: "Failed to load the book",
@@ -77,9 +65,6 @@ const COPY = {
     selectRating: "Select rating", writeShort: "Write a short review",
     listsEmpty: "This book is not in any lists yet.", relatedEmpty: "No related books found.",
     linkCopied: "Link copied", you: "You",
-    aiMatch: "Why this book fits you", aiQuery: "For your query:",
-    aiLoading: "Preparing a personal explanation…", aiNone: "Explanation is not available yet.",
-    aiDown: "AI is temporarily unavailable:",
   },
 } as const;
 
@@ -94,7 +79,6 @@ function getApiBase(): string {
 export default function CatalogDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -103,9 +87,6 @@ export default function CatalogDetailPage() {
   const [related, setRelated] = useState<Book[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [relatedError, setRelatedError] = useState<string | null>(null);
-  const [llmExplanation, setLlmExplanation] = useState<string | null>(null);
-  const [llmLoading, setLlmLoading] = useState(false);
-  const [llmError, setLlmError] = useState<string | null>(null);
 
   const [readingCount, setReadingCount] = useState<{ currently_reading: number; have_read: number }>({
     currently_reading: 0,
@@ -125,8 +106,6 @@ export default function CatalogDetailPage() {
   };
 
   const BASE = getApiBase();
-  const openedFromVectorSearch = searchParams.get("from") === "vector-search";
-  const vectorSearchQuery = (searchParams.get("q") || "").trim();
 
   function humanizeFormat(val?: string | null): string {
     const v = String(val || "").toUpperCase();
@@ -167,74 +146,6 @@ export default function CatalogDetailPage() {
       cancelled = true;
     };
   }, [id]);
-
-  useEffect(() => {
-    if (!book || !openedFromVectorSearch) {
-      setLlmExplanation(null);
-      setLlmError(null);
-      setLlmLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    const controller = new AbortController();
-
-    (async () => {
-      try {
-        setLlmLoading(true);
-        setLlmError(null);
-
-        let profile: AuthProfile | null = null;
-        try {
-          profile = await api<AuthProfile>("/api/auth/profile", { signal: controller.signal });
-        } catch {}
-
-        const result = await getBookRecommendationExplanation(
-          {
-            book: {
-              id: Number(book.id),
-              title: book.title,
-              authors: namesFrom(book.authors),
-              subjects: namesFrom(book.subjects),
-              lang: book.lang || null,
-              year: book.year || null,
-              summary: book.summary || null,
-              cover: book.cover || null,
-              popularity: 0,
-            },
-            student_query: vectorSearchQuery || undefined,
-            student_profile: profile
-              ? {
-                  first_name: profile.first_name || null,
-                  last_name: profile.last_name || null,
-                  role: profile.role || null,
-                  faculty: profile.faculty || null,
-                  group_name: profile.group_name || null,
-                  institution: profile.institution || null,
-                }
-              : null,
-          },
-          { signal: controller.signal }
-        );
-
-        if (!cancelled) {
-          setLlmExplanation(result.explanation || null);
-        }
-      } catch (e: any) {
-        if (!cancelled) {
-          setLlmError(e?.message || String(e));
-          setLlmExplanation(null);
-        }
-      } finally {
-        if (!cancelled) setLlmLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [book, openedFromVectorSearch, vectorSearchQuery]);
 
   useEffect(() => {
     if (!id) return;
@@ -631,27 +542,6 @@ export default function CatalogDetailPage() {
                   <span>{shareNotice || t("catalog.actions.share")}</span>
                 </button>
               </div>
-
-              {openedFromVectorSearch ? (
-                <div className="bd-ai">
-                  <div className="bd-ai__head">
-                    <div>
-                      <div className="bd-ai__eyebrow">AI Match</div>
-                      <div className="bd-ai__title">{L.aiMatch}</div>
-                    </div>
-                    <span className="bd-ai__tag">Vector Search</span>
-                  </div>
-                  {vectorSearchQuery ? (
-                    <div className="bd-ai__query">
-                      {L.aiQuery} <strong>{vectorSearchQuery}</strong>
-                    </div>
-                  ) : null}
-                  <p className={llmLoading ? "bd-ai__text is-loading" : "bd-ai__text"}>
-                    {llmLoading ? L.aiLoading : llmExplanation || L.aiNone}
-                  </p>
-                  {llmError ? <div className="bd-ai__error">{L.aiDown} {llmError}</div> : null}
-                </div>
-              ) : null}
             </div>
           </section>
 

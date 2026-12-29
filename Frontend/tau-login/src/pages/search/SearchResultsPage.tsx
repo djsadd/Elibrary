@@ -165,7 +165,7 @@ export default function SearchResultsPage() {
       <div className="book-grid">
         {loading
           ? Array.from({ length: 12 }).map((_, idx) => <SkeletonCard key={`sk-${idx}`} />)
-          : items.map(book=><BookCard key={book.id} book={book} to={`/catalog/${book.id}?from=vector-search&q=${encodeURIComponent(q)}`}/>)}
+          : items.map(book=><BookCard key={book.id} book={book} to={`/catalog/${book.id}`}/>)}
       </div>
       {!loading && !error && q && items.length > 0 && totalPages > 1 && (
         <div className="flex flex-wrap items-center justify-center gap-2 mt-6">

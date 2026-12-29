@@ -43,18 +43,6 @@ export type StudentProfile = {
   institution?: string | null;
 };
 
-export type BookRecommendationExplanationRequest = {
-  book: SearchBook;
-  student_query?: string | null;
-  student_profile?: StudentProfile | null;
-};
-
-export type BookRecommendationExplanationResponse = {
-  explanation: string;
-  model?: string | null;
-  source: "openai" | "fallback" | string;
-};
-
 export async function searchBooks(
   q: string,
   opts: { lang?: string; year?: string; limit?: number; offset?: number; signal?: AbortSignal } = {}
@@ -77,15 +65,4 @@ export async function suggestBooks(
   if (opts.lang) params.set("lang", opts.lang);
   if (typeof opts.limit === "number") params.set("limit", String(opts.limit));
   return api<SuggestResponse>(`/api/search/suggest?${params.toString()}`, { signal: opts.signal });
-}
-
-export async function getBookRecommendationExplanation(
-  payload: BookRecommendationExplanationRequest,
-  opts: { signal?: AbortSignal } = {}
-): Promise<BookRecommendationExplanationResponse> {
-  return api<BookRecommendationExplanationResponse>("/api/search/book-recommendation-explanation", {
-    method: "POST",
-    body: JSON.stringify(payload),
-    signal: opts.signal,
-  });
 }
