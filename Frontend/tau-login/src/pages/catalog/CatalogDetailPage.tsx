@@ -32,8 +32,6 @@ const COPY = {
     retry: "Повторить", showMore: "Показать полностью", showLess: "Свернуть",
     noSummary: "Описание пока не добавлено.", subjects: "Темы", ratings: "рейтинг",
     authorBio: "Биография автора не указана.", unknownAuthor: "Автор не указан",
-    aiSearch: "Интеллектуальный поиск", aiPlaceholder: "Найти идею, цитату или тему",
-    aiHint: "Напишите любой вопрос — позже подключим умный поиск по книге.",
     reviewsEmpty: "Отзывов пока нет. Станьте первым!", writeReview: "Оставить отзыв",
     reviewPlaceholder: "Поделитесь впечатлениями о книге", submitReview: "Отправить",
     selectRating: "Выберите оценку", writeShort: "Напишите короткий отзыв",
@@ -45,8 +43,6 @@ const COPY = {
     retry: "Қайталау", showMore: "Толық көрсету", showLess: "Жасыру",
     noSummary: "Сипаттама әлі қосылмаған.", subjects: "Тақырыптар", ratings: "рейтинг",
     authorBio: "Автордың өмірбаяны көрсетілмеген.", unknownAuthor: "Автор көрсетілмеген",
-    aiSearch: "Зияткерлік іздеу", aiPlaceholder: "Идея, дәйексөз немесе тақырып табу",
-    aiHint: "Кез келген сұрақ жазыңыз — кейін кітап бойынша ақылды іздеуді қосамыз.",
     reviewsEmpty: "Пікірлер әлі жоқ. Бірінші болыңыз!", writeReview: "Пікір қалдыру",
     reviewPlaceholder: "Кітап туралы ойыңызбен бөлісіңіз", submitReview: "Жіберу",
     selectRating: "Бағаны таңдаңыз", writeShort: "Қысқа пікір жазыңыз",
@@ -58,8 +54,6 @@ const COPY = {
     retry: "Retry", showMore: "Show more", showLess: "Show less",
     noSummary: "No description yet.", subjects: "Subjects", ratings: "rating",
     authorBio: "Author bio is not provided.", unknownAuthor: "Unknown author",
-    aiSearch: "Smart search", aiPlaceholder: "Find an idea, quote or topic",
-    aiHint: "Ask anything — smart in-book search is coming soon.",
     reviewsEmpty: "No reviews yet. Be the first to review this book.", writeReview: "Write a review",
     reviewPlaceholder: "Share your thoughts about this book", submitReview: "Submit review",
     selectRating: "Select rating", writeShort: "Write a short review",
@@ -734,19 +728,6 @@ export default function CatalogDetailPage() {
                   </div>
                 </div>
                 <p className="bd-muted">{L.authorBio}</p>
-              </section>
-
-              <section className="bd-card">
-                <h2 className="bd-card__title">{L.aiSearch}</h2>
-                <label className="bd-search">
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <circle cx="11" cy="11" r="6" />
-                    <path d="M16 16l4 4" />
-                  </svg>
-                  <input type="search" placeholder={L.aiPlaceholder} aria-label={L.aiSearch} />
-                  <span>AI</span>
-                </label>
-                <p className="bd-hint">{L.aiHint}</p>
               </section>
             </aside>
           </div>
